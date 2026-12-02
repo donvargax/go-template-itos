@@ -1635,8 +1635,9 @@
     from the template gets red mutation runs. Pin itos-cc 0.52.1 in tools/bin/pinned on stack/go (it
     reports a flaky mutant under --report-only instead of failing; 0.48.0 to 0.52.1 name no breaking
     change), with each platform's sum from the release's checksums.txt, and add --report-only to
-    every itos-cc mutation run in stack/go's and go/cli's ci.yml and nightly.yml and in their
-    itos-template.yaml checks, the way itos-cc's own CI does (its commit 7ca91f6). Keep every other
+    every itos-cc mutation run in stack/go's and go/cli's ci.yml and nightly.yml and in the
+    stack and feature checks of itos-template.yaml (main holds them), the way itos-cc's own CI
+    does (its commit 7ca91f6). Keep every other
     flag, --fail-uncovered=lines included: under --report-only an uncovered changed line is
     reported, and a baseline, preparation, trial or coverage failure still fails. itos-cc.yaml's
     exceptions stay as they are. Make the words agree: the comments over those steps, AGENTS.md's
@@ -1646,7 +1647,7 @@
     instead that the push and the nightly report survivors and uncovered lines for a later review
     and fail on nothing else; never reshape code to remove mutation sites, hand-edit generated
     evidence or copy another project's mutation cache still holds. Decision records stay as written.
-    Land it down the branches: a ci commit on main for AGENTS.md (docs if only Markdown), then merge
+    Land it down the branches: a ci commit on main for itos-template.yaml and AGENTS.md, then merge
     main into stack/go with its change, then stack/go into go/cli with its change, each branch's
     merge and change pushed together so no head names T-88 without its work. Prove it green in CI,
     Itos and Template check on all three heads, with one dispatched go/cli nightly whose Mutation
