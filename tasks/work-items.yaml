@@ -1112,7 +1112,7 @@ items:
   - id: T-87
     title: Propose how decisions and architecture docs stay true to the code
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
