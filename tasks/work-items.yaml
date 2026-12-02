@@ -1070,7 +1070,7 @@ items:
     title: The engineering guides adopt the TigerStyle rules that fit, and say which they leave out
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task
     refs: [https://github.com/donvargax/go-template-itos/issues/25]

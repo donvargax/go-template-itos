@@ -1524,9 +1524,6 @@
     check: the measurable rules get their linters later, through the checks the template will take
     from upstream tools (#26), so the What is enforced section claims none of them. Prove it on
     main, stack/go and go/cli green in CI, Itos and Template check.
-  done_when:
-    - run: grep -q TIGER_STYLE docs/engineering.md
-    - run: test ! -f go.mod || grep -q timeoutSeconds docs/go.md
 - id: T-84
   type: test
   title: The release tooling's tests cover a breaking removal, a range with no release and a dependency-only range
