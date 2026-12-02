@@ -14,14 +14,6 @@ mutation:
       replacement: '>='
       reason: run replaces an empty line with --help before this comparison, so len(args) is never 0 here and > and >= both hold.
       line_text: if len(args) > 0 && args[0] == "__complete" {
-    - file: internal/release/build.go
-      function: github.com/itos-corp/go-template-itos/internal/release#extract
-      hash: eb830c4ae00e4903
-      line_in_function: 13
-      column: 14
-      original: '!='
-      replacement: ==
-      reason: untar reads a tar git archive wrote, whose entries are all relative names, each written once, each a folder, a regular file or a symlink, so it cannot refuse a name and the only way it returns is a write failing on the temporary folder BuiltAt made; it returns nil there, and draining a pipe afterwards cannot change the error extract returns.
     - file: internal/release/release.go
       function: github.com/itos-corp/go-template-itos/internal/release#Newest
       hash: 169323ab8c351ad2
