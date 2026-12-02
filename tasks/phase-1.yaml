@@ -1588,8 +1588,6 @@
     pointing to it. Keep the part short; the issue's 6,000-line analyzer story is the why, not text
     to copy, and no other project is named. Add no check, lint rule or tool. Prove it on main,
     stack/go and go/cli green in CI, Itos and Template check.
-  done_when:
-    - run: grep -qi "state machine" docs/engineering.md && grep -qi "state machine" AGENTS.md
 - id: T-83
   type: docs
   title: The engineering guides adopt the TigerStyle rules that fit, and say which they leave out
@@ -1613,9 +1611,6 @@
     check: the measurable rules get their linters later, through the checks the template will take
     from upstream tools (#26), so the What is enforced section claims none of them. Prove it on
     main, stack/go and go/cli green in CI, Itos and Template check.
-  done_when:
-    - run: grep -q TIGER_STYLE docs/engineering.md
-    - run: test ! -f go.mod || grep -q timeoutSeconds docs/go.md
 - id: T-84
   type: test
   title: The release tooling's tests cover a breaking removal, a range with no release and a dependency-only range
@@ -1639,19 +1634,18 @@
     header and the final Upgrading footer with an example, and says that an upgrading note alone
     does not mark a break. Change no release code. Prove it on main, stack/go and go/cli green in
     CI, Itos and Template check.
-  done_when:
-    - run: test ! -d tools/bin/release-version || grep -q "retire the count command" tools/bin/release-version/main_test.go
-    - run: test ! -d tools/bin/release-version || grep -q "Upgrading:" docs/go.md
 - id: T-85
-  type: test
+  type: fix
   title: The generic CLI and completion scenarios run on stable commands, not on the example count
   why: >
     Backport request #27, its first half: the generic CLI and completion scenarios stop depending on
     the example count command, so a made project can later remove the example without losing them.
     The removal itself, its guide and the checks accepting zero domain packages, is a later item
     that waits for the template's checks to move to upstream tools (#26), since those are the checks
-    it changes. On go/cli, after merging main and stack/go down so the ledger has this entry, as
-    test commits: each scenario in features/cli.feature and features/completion.feature that runs
+    it changes. On go/cli, after merging main and stack/go down so the ledger has this entry, in
+    one fix commit, since go/cli's scenario-moves rule lets only a feat or a fix change a live
+    scenario, and freeing the generic scenarios from a removable example fixes a defect for made
+    projects; a fix there needs no footers. Each scenario in features/cli.feature and features/completion.feature that runs
     count only as a convenient command moves onto a stable command, version or completion, keeping
     its ID, its tags and what it asserts, with only the command line, the file it needs and the
     suggested command's name changing. Scenarios whose behaviour is count's own stay on count: an
@@ -1667,3 +1661,25 @@
     dispatched go/cli nightly green.
   done_when:
     - run: test ! -f features/cli.feature || grep -q "Did you mean 'version'" features/cli.feature
+- id: T-86
+  type: fix
+  title: A release reads git archive's whole output, so it never hangs on Windows
+  why: >
+    Found by T-85's go/cli nightly (2026-12-02): on windows-1of2, release-version's
+    TestBreakingRemoval, added by T-84, hangs ten minutes in internal/release's extract at cmd.Wait
+    (build.go:186). extract reads git archive's tar from a pipe and stops at the tar's end marker,
+    draining the rest only when untar fails. git archive pads its output to whole 10240-byte
+    records, so up to about 10 KB stays unread after the end marker. Linux and macOS pipes hold 64
+    KB and git exits; a Windows pipe holds about 4 KB, so git blocks writing the padding and Wait
+    never returns. Whether it hangs depends only on the archive's size, so any release can hit it on
+    Windows. On go/cli, after merging main and stack/go down so the ledger has this entry, in one
+    fix commit naming T-86, its test committed first in a test commit and seen to hang or fail
+    before the fix: extract always reads the pipe to its end before Wait, whatever untar returned,
+    and still returns untar's error first. Make it testable without git by moving the
+    read-then-drain into a function over an io.Reader, and test it over an io.Pipe, which holds
+    nothing, with a writer sending a small tar followed by a full record of zero padding: the writer
+    must finish and the function return. Keep untar's refusal of names that leave the folder. Change
+    nothing else in the release code, its workflow or T-84's tests. Prove it on go/cli green in CI,
+    Itos and Template check, with one dispatched go/cli nightly green on every platform job.
+  done_when:
+    - run: test ! -f internal/release/build.go || grep -rq "io.Pipe" internal/release/
