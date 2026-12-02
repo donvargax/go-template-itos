@@ -1529,7 +1529,141 @@
     (Scenarios and --item), keeping how a scenario is named. Citations naming itos or
     donvargax/itos as a source stay, as do the harvest notices. Prove it on main, stack/go and
     go/cli green in CI, Itos and Template check, with itos-template check passing 2 of 2.
+- id: T-80
+  type: test
+  title: The scenario harness names no agent or coordination tool, so made projects stay tool-agnostic
+  why: >
+    The person's call, 2026-11-24. go/cli's features/binary_test.go, harvested from itos, hides
+    claude, itos and itos-* from the binary driver's PATH (hiddenAlways, pathHiding, the
+    temporary folder of links) and leaves out a git that is an itos shim (isItos in
+    features/git_test.go). Every made project ships that, though a made project has neither
+    tool. On go/cli, as test commits naming T-80: remove hiddenAlways, pathHiding, the links
+    folder and its cleanup, isItos and their own tests, wherever nothing else uses them, so
+    env() passes the caller's PATH unchanged. Narrow the ITOS_ environment scrub to itos-cc's
+    ITOS_CC_ variables, the pinned mutation tool's, saying so. Keep scrubbing GIT_,
+    GO_TEMPLATE_ITOS_, GITHUB_, GH_ and CI, keep the fixed git identity and config, and keep
+    every harvest notice naming where the code came from. Drop the comments that name claude,
+    Claude Code, itos's own tasks or the git shim. features/README.md drops its PATH note. The
+    binary driver runs in CI, where neither tool is installed. On main, as a docs commit,
+    TEMPLATE.md tells this repository's own developers to put the real git first on PATH before
+    running the binary driver locally where git is an itos shim. Change no scenario. Prove it on
+    main and go/cli green in CI (whose test job runs the binary driver), Itos and Template check,
+    with one dispatched go/cli nightly green and itos-template check passing 2 of 2.
+- id: T-81
+  type: ci
+  title: Cut the template's release v0.4.0
+  why: >
+    The person asked on 2026-11-24 to cut v0.4.0 once T-80 landed. It holds the migration of made
+    projects off itos (decisions 10 to 17, T-62 to T-80), which v0.3.0 lacks; until it is
+    published, itos-template new renders v0.3.0, whose made projects need itos. Cut it as T-61 cut
+    v0.3.0. With every head green and each local branch at origin's, run itos-template check (2 of
+    2, no warning). Then, with main checked out, run itos-template release v0.4.0 with the Template
+    check workflow's answers. It makes main/v0.4.0, stack/go/v0.4.0 and go/cli/v0.4.0 locally;
+    publish the three tags with itos push --tag main/v0.4.0 --tag stack/go/v0.4.0 --tag
+    go/cli/v0.4.0. If itos push refuses them, stop and report; never push with git directly, and
+    never move or delete a published tag. Prove it with itos-template check --ref v0.4.0 passing
+    both combinations, and with itos-template new from the public URL with no ref rendering v0.4.0,
+    its .itos-template.yaml naming the release. In that render, with its setup steps run, LICENSE is
+    the MIT text naming the answered owner, and it holds no itos.yaml, itos-policy.yaml or tasks
+    folder. Then main's README names v0.4.0 in a docs commit. Its Making a project paragraph says
+    --ref v0.4.0 pins a release and v0.4.0 is the newest, and what v0.4.0 brings over v0.3.0: a made
+    project needs no itos, with the exit codes, two scenario drivers, nightly, release and image of
+    decisions 13 to 17. v0.3.0's sentence is kept as that release's.
+- id: T-82
+  type: docs
+  title: docs/engineering.md says to model stateful logic as an explicit state machine
+  why: >
+    Backport request #24. Docs only, on main, then merged down to stack/go and go/cli.
+    docs/engineering.md's Design section gains a short part on modelling stateful logic as an
+    explicit state machine: when code has modes or steps (a lifecycle, a protocol or parser state,
+    retries, an analyzer that tracks what a loop or function has seen), write it as a small table of
+    states, events and transitions with guards, not nested conditions and flags. A transition the
+    table does not allow is an error the code returns, never a fallthrough. Tests cover every
+    transition in the table, the refused ones included. Give one example table in plain Markdown,
+    language-neutral, since main has no code; a small lifecycle such as a job that is queued,
+    running, done or failed, with one guard and one refused transition, is enough. Say that a
+    project documents its state machines in its architecture document's section 6, the runtime view,
+    made when the first one exists, and that the critical ones can be model-checked (a statechart
+    tool, or TLA+), as an option, not a rule. AGENTS.md gains one line under Code boundaries
+    pointing to it. Keep the part short; the issue's 6,000-line analyzer story is the why, not text
+    to copy, and no other project is named. Add no check, lint rule or tool. Prove it on main,
+    stack/go and go/cli green in CI, Itos and Template check.
   done_when:
-    - run: "! grep -q 'Setup gives it its own commit rules' README.md"
-    - run: test -f go.mod || grep -q "Every guide it ships speaks to the made project" README.md
-    - run: test ! -f go.mod || ! git grep -q -E "itos (go|guide|commit|work)" -- README.md docs/CONFIG.md features/README.md
+    - run: grep -qi "state machine" docs/engineering.md && grep -qi "state machine" AGENTS.md
+- id: T-83
+  type: docs
+  title: The engineering guides adopt the TigerStyle rules that fit, and say which they leave out
+  why: >
+    Backport request #25, the person's call of 2026-11-25 to adopt the TigerStyle rules that work
+    for these projects. Docs only. On main, docs/engineering.md's Design section gains the adopted
+    rules, language-neutral, citing TigerBeetle's docs/TIGER_STYLE.md as their source. Simple,
+    explicit control flow and no recursion. A bound on every loop, queue, retry and buffer that
+    waits on the outside world. Invariants stated positively, with compound conditions split into
+    named steps. Every error handled. Units and qualifiers last in names. Short functions, about 70
+    lines, where a test table's case lines do not count but its braces, setup and assertions do.
+    Options passed explicitly at the call site rather than left to a library's defaults. A
+    back-of-the-envelope sketch over network, disk, memory and CPU before a design. The control
+    plane kept apart from the data plane, and batching. It also says what is not adopted and why:
+    static allocation and the Zig specifics, and TigerStyle's always-say-why comments, since here
+    code explains itself, tests carry the why and decisions go in decision records. Then merge main
+    into stack/go, and there docs/go.md shows each rule's Go form briefly where Go changes it, such
+    as a context deadline or a bounded channel as the bound, camelCase names with the unit last
+    (timeoutSeconds, latencyMsMax), an http.Client with its Timeout set rather than
+    http.DefaultClient. Then merge stack/go into go/cli. No lint configuration changes and no new
+    check: the measurable rules get their linters later, through the checks the template will take
+    from upstream tools (#26), so the What is enforced section claims none of them. Prove it on
+    main, stack/go and go/cli green in CI, Itos and Template check.
+  done_when:
+    - run: grep -q TIGER_STYLE docs/engineering.md
+    - run: test ! -f go.mod || grep -q timeoutSeconds docs/go.md
+- id: T-84
+  type: test
+  title: The release tooling's tests cover a breaking removal, a range with no release and a dependency-only range
+  why: >
+    Backport request #29. A project made from this template released a breaking removal as a patch,
+    because a plain fix commit with only a docs/upgrading.md note carries no breaking marker. A
+    header with ! and a final Upgrading footer classified it right. On go/cli, as test commits,
+    after merging main and stack/go down so the ledger has this entry: tools/bin/release-version and
+    tools/bin/release-notes get one acceptance test each, table-driven over real temporary git
+    repositories as TestBreakingBeforeOne and TestMovedFirstRelease build them, covering three
+    ranges. First, a breaking removal from v0.0.5, the header fix(cli)!: retire the count command
+    with an Upgrading footer in its last paragraph carrying the migration steps, releases 0.1.0, and
+    the notes quote that header and the footer's steps under Upgrading; beside it, the same commit
+    as a plain fix: with only a docs/upgrading.md change releases a patch, which is the mistake this
+    guards. Second, a range of only docs, ci and test commits releases nothing. Third, a
+    dependency-only range: a build commit moving a module the binary links releases a patch, and one
+    moving only a module that tests import releases nothing. Where an existing test already holds a
+    case, extend its table rather than repeat it. If a case fails against the current code, stop and
+    report it, since that is a bug for its own item, not a change this task makes. Then go/cli's
+    docs/go.md, where the release job is described, shows the form for a breaking change, the !
+    header and the final Upgrading footer with an example, and says that an upgrading note alone
+    does not mark a break. Change no release code. Prove it on main, stack/go and go/cli green in
+    CI, Itos and Template check.
+  done_when:
+    - run: test ! -d tools/bin/release-version || grep -q "retire the count command" tools/bin/release-version/main_test.go
+    - run: test ! -d tools/bin/release-version || grep -q "Upgrading:" docs/go.md
+- id: T-85
+  type: test
+  title: The generic CLI and completion scenarios run on stable commands, not on the example count
+  why: >
+    Backport request #27, its first half: the generic CLI and completion scenarios stop depending on
+    the example count command, so a made project can later remove the example without losing them.
+    The removal itself, its guide and the checks accepting zero domain packages, is a later item
+    that waits for the template's checks to move to upstream tools (#26), since those are the checks
+    it changes. On go/cli, after merging main and stack/go down so the ledger has this entry, as
+    test commits: each scenario in features/cli.feature and features/completion.feature that runs
+    count only as a convenient command moves onto a stable command, version or completion, keeping
+    its ID, its tags and what it asserts, with only the command line, the file it needs and the
+    suggested command's name changing. Scenarios whose behaviour is count's own stay on count: an
+    argument completed as a file path (ID-COMPL-03) and an interrupt while count waits on standard
+    input (ID-CLI-14, ID-CLI-15). Harvest the moves from the project made from this template that
+    did this first, donvargaxdev/anti-slop commit 1426ea0 (its pull request 26), keeping a comment
+    naming it as the source where code is taken. Prove the unknown-command suggestion and the
+    top-level completion list (ID-CLI-04, ID-CLI-16, ID-COMPL-01, ID-COMPL-07) without naming count:
+    they list or suggest a stable command. Drop any step or fixture only the moved scenarios used
+    and nothing uses now. Change no product code; if a moved scenario fails, stop and report it.
+    features/README.md says which scenarios belong to the example and go with it. Prove it on main,
+    stack/go and go/cli green in CI, Itos and Template check, the binary driver included, with one
+    dispatched go/cli nightly green.
+  done_when:
+    - run: test ! -f features/cli.feature || grep -q "Did you mean 'version'" features/cli.feature

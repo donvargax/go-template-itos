@@ -26,6 +26,29 @@ interface, output formatting or process exit codes.
 Use the smallest structure that holds these boundaries. Do not add wrappers, ports or
 mapping code merely to make a small example resemble a larger application.
 
+### State machines
+
+When code has modes or steps (a lifecycle, a protocol or parser state, retries, an analyzer
+that tracks what a loop or function has seen), write it as an explicit state machine: a small
+table of states, events and transitions with guards, not nested conditions and flags. A
+transition the table does not allow is an error the code returns, never a fallthrough. Tests
+cover every transition in the table, the refused ones included.
+
+A job's lifecycle is enough to show the shape:
+
+| From    | Event   | Guard                  | To      |
+| ------- | ------- | ---------------------- | ------- |
+| queued  | start   | a worker is free       | running |
+| running | finish  | none                   | done    |
+| running | fail    | attempts are used up   | failed  |
+| running | fail    | attempts remain        | queued  |
+
+Any other pair, such as `finish` on a `queued` job, is refused with an error.
+
+A project documents its state machines in section 6 of its architecture document, the runtime
+view, made when the first one exists. For the critical ones, model checking (a statechart tool
+or TLA+) is an option, not a rule.
+
 ## Tests
 
 Specify public behavior before implementing it. Acceptance tests call public entry points,
