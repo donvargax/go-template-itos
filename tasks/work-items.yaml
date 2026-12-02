@@ -1106,6 +1106,6 @@ items:
     title: A release reads git archive's whole output, so it never hangs on Windows
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task

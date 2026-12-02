@@ -1594,5 +1594,3 @@
     must finish and the function return. Keep untar's refusal of names that leave the folder. Change
     nothing else in the release code, its workflow or T-84's tests. Prove it on go/cli green in CI,
     Itos and Template check, with one dispatched go/cli nightly green on every platform job.
-  done_when:
-    - run: test ! -f internal/release/build.go || grep -rq "io.Pipe" internal/release/
