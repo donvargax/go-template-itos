@@ -1105,7 +1105,7 @@ items:
   - id: T-86
     title: A release reads git archive's whole output, so it never hangs on Windows
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
