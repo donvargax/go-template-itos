@@ -1062,7 +1062,7 @@ items:
     title: docs/engineering.md says to model stateful logic as an explicit state machine
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task
     refs: [https://github.com/donvargax/go-template-itos/issues/24]

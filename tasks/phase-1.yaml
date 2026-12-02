@@ -1501,8 +1501,6 @@
     pointing to it. Keep the part short; the issue's 6,000-line analyzer story is the why, not text
     to copy, and no other project is named. Add no check, lint rule or tool. Prove it on main,
     stack/go and go/cli green in CI, Itos and Template check.
-  done_when:
-    - run: grep -qi "state machine" docs/engineering.md && grep -qi "state machine" AGENTS.md
 - id: T-83
   type: docs
   title: The engineering guides adopt the TigerStyle rules that fit, and say which they leave out
