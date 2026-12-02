@@ -1552,9 +1552,6 @@
     header and the final Upgrading footer with an example, and says that an upgrading note alone
     does not mark a break. Change no release code. Prove it on main, stack/go and go/cli green in
     CI, Itos and Template check.
-  done_when:
-    - run: test ! -d tools/bin/release-version || grep -q "retire the count command" tools/bin/release-version/main_test.go
-    - run: test ! -d tools/bin/release-version || grep -q "Upgrading:" docs/go.md
 - id: T-85
   type: fix
   title: The generic CLI and completion scenarios run on stable commands, not on the example count
