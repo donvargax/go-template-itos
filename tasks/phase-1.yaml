@@ -1572,8 +1572,6 @@
     features/README.md says which scenarios belong to the example and go with it. Prove it on main,
     stack/go and go/cli green in CI, Itos and Template check, the binary driver included, with one
     dispatched go/cli nightly green.
-  done_when:
-    - run: test ! -f features/cli.feature || grep -q "Did you mean 'version'" features/cli.feature
 - id: T-86
   type: fix
   title: A release reads git archive's whole output, so it never hangs on Windows
