@@ -1503,3 +1503,29 @@
     stack/go and go/cli green in CI, Itos and Template check.
   done_when:
     - run: grep -qi "state machine" docs/engineering.md && grep -qi "state machine" AGENTS.md
+- id: T-83
+  type: docs
+  title: The engineering guides adopt the TigerStyle rules that fit, and say which they leave out
+  why: >
+    Backport request #25, the person's call of 2026-11-25 to adopt the TigerStyle rules that work
+    for these projects. Docs only. On main, docs/engineering.md's Design section gains the adopted
+    rules, language-neutral, citing TigerBeetle's docs/TIGER_STYLE.md as their source. Simple,
+    explicit control flow and no recursion. A bound on every loop, queue, retry and buffer that
+    waits on the outside world. Invariants stated positively, with compound conditions split into
+    named steps. Every error handled. Units and qualifiers last in names. Short functions, about 70
+    lines, where a test table's case lines do not count but its braces, setup and assertions do.
+    Options passed explicitly at the call site rather than left to a library's defaults. A
+    back-of-the-envelope sketch over network, disk, memory and CPU before a design. The control
+    plane kept apart from the data plane, and batching. It also says what is not adopted and why:
+    static allocation and the Zig specifics, and TigerStyle's always-say-why comments, since here
+    code explains itself, tests carry the why and decisions go in decision records. Then merge main
+    into stack/go, and there docs/go.md shows each rule's Go form briefly where Go changes it, such
+    as a context deadline or a bounded channel as the bound, camelCase names with the unit last
+    (timeoutSeconds, latencyMsMax), an http.Client with its Timeout set rather than
+    http.DefaultClient. Then merge stack/go into go/cli. No lint configuration changes and no new
+    check: the measurable rules get their linters later, through the checks the template will take
+    from upstream tools (#26), so the What is enforced section claims none of them. Prove it on
+    main, stack/go and go/cli green in CI, Itos and Template check.
+  done_when:
+    - run: grep -q TIGER_STYLE docs/engineering.md
+    - run: test ! -f go.mod || grep -q timeoutSeconds docs/go.md
