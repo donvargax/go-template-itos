@@ -263,6 +263,22 @@ default header is skipped. `tools/bin/release-notes` quotes every `BREAKING-CHAN
 `Upgrading` footer from each commit's last paragraph, and the job verifies the attestation on
 the built linux amd64 archive before it publishes, then asks proxy.golang.org for the version.
 
+A breaking change is marked in the commit itself, by a `!` after the type and scope in the
+header, or by a `BREAKING-CHANGE:` footer; the release reads nothing else. Say how to move on in
+an `Upgrading:` footer in the last paragraph, which the notes quote under Upgrading:
+
+```text
+fix(cli)!: retire the count command
+
+Nobody calls it any more.
+
+Upgrading: replace `count` with `wc` in your scripts.
+```
+
+An upgrading note alone does not mark a break. The same commit as `fix(cli):`, with its steps
+only in `Upgrading:` or in `docs/upgrading.md`, releases a patch, so a removal shipped that way
+reaches users as a fix. Before 1.0 the marked commit makes a minor release, as above.
+
 The release can publish a container image through `.goreleaser.yaml`'s `kos` section (decision
 17). It is off; `disable: false` turns it on. ko builds the same static binary into an image with
 no Dockerfile, on the distroless static nonroot base pinned by digest, which Renovate moves
