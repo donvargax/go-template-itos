@@ -1,7 +1,9 @@
 package release
 
 import (
+	"archive/tar"
 	"errors"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -185,3 +187,33 @@ func TestWriteReportsAFailedCopy(t *testing.T) {
 type failingReader struct{}
 
 func (failingReader) Read([]byte) (int, error) { return 0, errors.New("no room left") }
+
+// git archive pads its tar to whole 10240-byte records after the end marker.
+// A pipe that holds nothing, as a Windows pipe nearly does, blocks the writer
+// until the padding is read, so unpack must read to the end.
+func TestUnpackReadsThePaddingAfterTheEndMarker(t *testing.T) {
+	r, w := io.Pipe()
+	written := make(chan error, 1)
+	go func() {
+		tw := tar.NewWriter(w)
+		err := tw.WriteHeader(&tar.Header{Name: "a.txt", Typeflag: tar.TypeReg, Mode: 0o644, Size: 2})
+		if err == nil {
+			_, err = tw.Write([]byte("hi"))
+		}
+		if err == nil {
+			err = tw.Close()
+		}
+		if err == nil {
+			_, err = w.Write(make([]byte, 10240))
+		}
+		_ = w.Close()
+		written <- err
+	}()
+	dir := t.TempDir()
+	if err := unpack(r, dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-written; err != nil {
+		t.Fatalf("the writer did not finish: %v", err)
+	}
+}

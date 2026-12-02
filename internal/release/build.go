@@ -179,12 +179,18 @@ func extract(rev, dir string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	unpacked := untar(pipe, dir)
-	if unpacked != nil {
-		_, _ = io.Copy(io.Discard, pipe)
-	}
+	unpacked := unpack(pipe, dir)
 	if err := cmd.Wait(); err != nil {
 		return fmt.Errorf("git archive %s: %v\n%s", rev, err, stderr.String())
+	}
+	return unpacked
+}
+
+// unpack writes a tar stream into dir.
+func unpack(r io.Reader, dir string) error {
+	unpacked := untar(r, dir)
+	if unpacked != nil {
+		_, _ = io.Copy(io.Discard, r)
 	}
 	return unpacked
 }
