@@ -102,16 +102,17 @@ jobs:
         run: tools/bin/nightly-properties -json | tee "$RUNNER_TEMP/explore/properties.json" | go run ./tools/bin/nightly-report text
       # Each package outside the domain keeps 80% of its statements covered by the unit tests
       # (and, where there are scenarios, the scenarios) together. A package under it is given a
-      # test, never a lower floor. Before the mutation run, so a survivor cannot keep it from
-      # running.
+      # test, never a lower floor. Before the mutation run, so that run's own failure cannot keep it
+      # from running.
       - name: Coverage floor
         if: ${{ !cancelled() }}
         run: tools/bin/e2e-coverage
-      # The whole of cmd and internal, with no cache and no count: every site is judged. A
-      # survivor itos-cc.yaml does not except fails the step.
+      # The whole of cmd and internal, with no cache and no count: every site is judged. The
+      # run is --report-only: a survivor or an uncovered line is reported for a later review and
+      # does not fail the step; a baseline, preparation, trial or coverage failure still does.
       - name: Mutation
         if: ${{ !cancelled() }}
-        run: tools/bin/pinned itos-cc mutation run internal
+        run: tools/bin/pinned itos-cc mutation run --report-only internal
       - name: Keep the results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

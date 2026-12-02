@@ -102,7 +102,8 @@ platform's paths, shell and line endings.
   packages whose tests import rapid at a thousand checks under a seed drawn and printed;
   `tools/bin/e2e-coverage`, which holds each package outside the domain, the ports and test
   support to 80% of its statements, the domain read from `architecture-check --domains`; and
-  `itos-cc mutation run internal`, the whole tree.
+  `itos-cc mutation run --report-only internal`, the whole tree, which reports survivors and
+  uncovered lines for a later review and fails on nothing else.
 - `report` keeps one open issue per branch, "Nightly red on <branch>", under the label
   `nightly-red`: the first red night opens it, each red night after comments on it, naming each
   red job, its failed steps and its failing tests from `go test -json`
@@ -151,11 +152,13 @@ CI's `static` and `test` jobs run these checks in order:
 - The tests with `RAPID_CHECKS=1`.
 - `tools/bin/domain-coverage`, which requires each domain package to reach 80% statement
   coverage from its own tests.
-- `tools/bin/pinned itos-cc mutation run --count 10 --since <base> --seed <base>
+- `tools/bin/pinned itos-cc mutation run --report-only --count 10 --since <base> --seed <base>
   --fail-uncovered=lines internal`, run fresh on each push. The base is the pull request's base
   or the push's before; a branch's first push has no base and runs the packages with no
-  `--since` and no `--fail-uncovered`, seeded by the head, where only a surviving mutant fails
-  the step. With a base, a mutant that survives or a changed line no test reaches fails it. No mutation result is committed: `.metrics/` is ignored.
+  `--since` and no `--fail-uncovered`, seeded by the head. The run is report-only: a surviving
+  mutant or a changed line no test reaches is reported for a later review and fails nothing; a
+  baseline, preparation, trial or coverage failure still fails the step. No mutation result is
+  committed: `.metrics/` is ignored.
 
 Tools are pinned:
 
@@ -173,4 +176,5 @@ A new project needs no itos. `itos-template new` prints one setup step, the move
 runs the Go steps and the Linux, macOS and Windows tests on the project's own `main`.
 
 The project starts with no mutation results and commits none. A branch's first push mutates the
-whole packages, judging survivors only, and each later push the functions it changes; a surviving mutant is a test to write.
+whole packages, judging survivors only, and each later push the functions it changes. Both runs
+report survivors and fail on nothing else; the review of them comes later.

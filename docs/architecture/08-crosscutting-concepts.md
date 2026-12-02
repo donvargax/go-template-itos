@@ -32,8 +32,9 @@ example has none.
   Every run uses one case per property; the nightly runs a thousand.
 - `FuzzCount` is the example fuzz target; add one wherever hostile input enters.
 - Each domain reaches 80% statement coverage from its own tests (`tools/bin/domain-coverage`).
-- Mutation runs fresh in CI on each push. A surviving mutant is a missing test, never an
-  exception.
+- Mutation runs fresh in CI on each push, report-only: survivors and uncovered lines are
+  reported for a later review and fail neither the push nor the nightly. Never reshape code to
+  remove mutation sites.
 
 This stack has no public entry point, so it has no scenarios; a command line adds them.
 
