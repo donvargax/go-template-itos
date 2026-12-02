@@ -1090,3 +1090,15 @@ items:
     depends_on: []
     kind: task
     refs: [https://github.com/donvargax/go-template-itos/issues/27]
+  - id: release-notes-multiline-footer
+    title: A multi-line Upgrading footer renders as one quote in the release notes
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      Seen in T-84 (2026-12-02): go/cli's tools/bin/release-notes quotes a footer as '> ' plus its
+      lines joined with a five-space indent (quote(), main.go:310), so a footer whose later lines
+      are migration steps (a '- ' list) may leave the quote or render as one paragraph. T-84's test
+      used a one-line footer. Check how GitHub renders a multi-step footer before changing anything.
