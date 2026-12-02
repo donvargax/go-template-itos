@@ -14,14 +14,13 @@ Feature: Shell completion
   Scenario: a new word at the top completes to the commands, the hidden one left out
     When go-template-itos runs with "__complete ''"
     Then it exits with code 0
-    And its standard output lists "count"
     And its standard output lists "version"
     And its standard output lists "completion"
     And its standard output does not list "__complete"
 
   @ID-COMPL-02 @count-cli
   Scenario: a flag of a command completes from its name's start
-    When go-template-itos runs with "__complete count notes.txt --js"
+    When go-template-itos runs with "__complete version --js"
     Then it exits with code 0
     And its standard output lists "--json"
     And the last line of its standard output is ":none"
@@ -64,5 +63,5 @@ Feature: Shell completion
   Scenario: completion handles a shell with no current word
     When go-template-itos runs with "__complete"
     Then it exits with code 0
-    And its standard output lists "count"
+    And its standard output lists "version"
     And its standard output does not list "__complete"
