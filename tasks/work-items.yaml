@@ -1081,6 +1081,7 @@ items:
     status: todo
     depends_on: []
     kind: task
+    refs: [https://github.com/donvargax/go-template-itos/issues/29]
   - id: T-85
     title: The generic CLI and completion scenarios run on stable commands, not on the example count
     phase: 1
