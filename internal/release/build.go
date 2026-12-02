@@ -186,12 +186,12 @@ func extract(rev, dir string) error {
 	return unpacked
 }
 
-// unpack writes a tar stream into dir.
+// unpack writes a tar stream into dir, then reads the stream to its end
+// whatever untar returned: git archive pads its tar to whole records after
+// the end marker, and a writer left blocked on that padding never exits.
 func unpack(r io.Reader, dir string) error {
 	unpacked := untar(r, dir)
-	if unpacked != nil {
-		_, _ = io.Copy(io.Discard, r)
-	}
+	_, _ = io.Copy(io.Discard, r)
 	return unpacked
 }
 
