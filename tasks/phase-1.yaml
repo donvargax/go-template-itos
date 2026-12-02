@@ -1592,3 +1592,34 @@
     must finish and the function return. Keep untar's refusal of names that leave the folder. Change
     nothing else in the release code, its workflow or T-84's tests. Prove it on go/cli green in CI,
     Itos and Template check, with one dispatched go/cli nightly green on every platform job.
+- id: T-87
+  type: docs
+  title: Propose how decisions and architecture docs stay true to the code
+  why: >
+    A proposal for the person to decide on, not a change to the template yet. The person's call of
+    2026-12-01: decisions live where they are enforced. A decision a check can enforce becomes that
+    check (a fitness function or a lint rule), with a header giving its why: the decision, its date,
+    the person's words and the alternatives rejected. A decision no check can enforce is a comment
+    at the line it governs, such as the kong fork note beside go.mod's replace. There is no separate
+    decision folder, and a generated index lists them all. Still open, in the person's words, is how
+    to keep the architecture docs truthful and generated where they are likely to drift from the
+    code. Write docs/plans/truthful-docs.md on its own branch, plan/truthful-docs, made from main
+    and pushed with itos push, never merged by this task. Smallest version first. It covers four
+    things. First, a table with one row per decision record in go/cli's docs/decisions (0001 to
+    0017), saying whether it becomes a check header (naming the check, existing or to come) or a
+    line comment (naming the file and line), or is dropped as no longer true, with the reason.
+    Second, each arc42 section the branches have or could have, generated or hand-written and from
+    what: the building-block view from go list and the layer rules, the runtime view from the
+    scenarios, deployment from the release configuration, crosscutting concepts and decisions from
+    the generated index. Only intent stays hand-written (goals, constraints, risks), and short.
+    Third, the CI check that regenerates the generated parts and fails on any difference, built only
+    from upstream tools pinned through mise, naming the prior art for each piece. No program is
+    copied into tools/ (the person's call of 2026-11-29): a generator that no upstream tool provides
+    is named as a command for anti-slop or itos-cc, not written here. Fourth, MAP.md: generated from
+    package comments, or dropped, with a recommendation. It also says what the template ships and
+    what anti-slop init configures, since init owns the checks and must not assume this template's
+    layout. It names where today's text contradicts the call, such as docs/engineering.md saying
+    decisions go in decision records and the rule that a comment holds only what a tool reads, which
+    these decision comments would need an exception or a reading tool for. Name no private project.
+  done_when:
+    - run: test -f docs/plans/truthful-docs.md || git merge-base --is-ancestor HEAD origin/main

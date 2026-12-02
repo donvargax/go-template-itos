@@ -1109,3 +1109,10 @@ items:
     status: done
     depends_on: []
     kind: task
+  - id: T-87
+    title: Propose how decisions and architecture docs stay true to the code
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task
