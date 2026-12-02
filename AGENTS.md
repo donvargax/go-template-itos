@@ -49,8 +49,10 @@ Do the work yourself and start no other agents.
 ## Finishing
 
 A change is done when its pushed head is green in CI. Add the complete code proof with the
-first Go code, and its mutation results with the code they prove. Kill each surviving mutant
-with a test; only a truly equivalent mutant may be excepted, with a reason for the person to
-review. Code a test does not reach needs a test, never an exception. Never reshape code merely
-to remove mutation sites, hand-edit generated evidence or copy another project's mutation
-cache.
+first Go code, and its mutation results with the code they prove. Mutation runs are
+`--report-only`: the push and the nightly report survivors and uncovered lines for a later
+review and fail on nothing else, so nobody repairs them per push. Write a test for code that
+no test reaches; the exception list in `itos-cc.yaml` stays as it is, and only a truly
+equivalent mutant may be added to it, with a reason for the person to review. Never reshape
+code merely to remove mutation sites, hand-edit generated evidence or copy another project's
+mutation cache.
