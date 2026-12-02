@@ -1556,15 +1556,17 @@
     - run: test ! -d tools/bin/release-version || grep -q "retire the count command" tools/bin/release-version/main_test.go
     - run: test ! -d tools/bin/release-version || grep -q "Upgrading:" docs/go.md
 - id: T-85
-  type: test
+  type: fix
   title: The generic CLI and completion scenarios run on stable commands, not on the example count
   why: >
     Backport request #27, its first half: the generic CLI and completion scenarios stop depending on
     the example count command, so a made project can later remove the example without losing them.
     The removal itself, its guide and the checks accepting zero domain packages, is a later item
     that waits for the template's checks to move to upstream tools (#26), since those are the checks
-    it changes. On go/cli, after merging main and stack/go down so the ledger has this entry, as
-    test commits: each scenario in features/cli.feature and features/completion.feature that runs
+    it changes. On go/cli, after merging main and stack/go down so the ledger has this entry, in
+    one fix commit, since go/cli's scenario-moves rule lets only a feat or a fix change a live
+    scenario, and freeing the generic scenarios from a removable example fixes a defect for made
+    projects; a fix there needs no footers. Each scenario in features/cli.feature and features/completion.feature that runs
     count only as a convenient command moves onto a stable command, version or completion, keeping
     its ID, its tags and what it asserts, with only the command line, the file it needs and the
     suggested command's name changing. Scenarios whose behaviour is count's own stay on count: an
