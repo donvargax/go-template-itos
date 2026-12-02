@@ -1529,3 +1529,29 @@
   done_when:
     - run: grep -q TIGER_STYLE docs/engineering.md
     - run: test ! -f go.mod || grep -q timeoutSeconds docs/go.md
+- id: T-84
+  type: test
+  title: The release tooling's tests cover a breaking removal, a range with no release and a dependency-only range
+  why: >
+    Backport request #29. A project made from this template released a breaking removal as a patch,
+    because a plain fix commit with only a docs/upgrading.md note carries no breaking marker. A
+    header with ! and a final Upgrading footer classified it right. On go/cli, as test commits,
+    after merging main and stack/go down so the ledger has this entry: tools/bin/release-version and
+    tools/bin/release-notes get one acceptance test each, table-driven over real temporary git
+    repositories as TestBreakingBeforeOne and TestMovedFirstRelease build them, covering three
+    ranges. First, a breaking removal from v0.0.5, the header fix(cli)!: retire the count command
+    with an Upgrading footer in its last paragraph carrying the migration steps, releases 0.1.0, and
+    the notes quote that header and the footer's steps under Upgrading; beside it, the same commit
+    as a plain fix: with only a docs/upgrading.md change releases a patch, which is the mistake this
+    guards. Second, a range of only docs, ci and test commits releases nothing. Third, a
+    dependency-only range: a build commit moving a module the binary links releases a patch, and one
+    moving only a module that tests import releases nothing. Where an existing test already holds a
+    case, extend its table rather than repeat it. If a case fails against the current code, stop and
+    report it, since that is a bug for its own item, not a change this task makes. Then go/cli's
+    docs/go.md, where the release job is described, shows the form for a breaking change, the !
+    header and the final Upgrading footer with an example, and says that an upgrading note alone
+    does not mark a break. Change no release code. Prove it on main, stack/go and go/cli green in
+    CI, Itos and Template check.
+  done_when:
+    - run: test ! -d tools/bin/release-version || grep -q "retire the count command" tools/bin/release-version/main_test.go
+    - run: test ! -d tools/bin/release-version || grep -q "Upgrading:" docs/go.md
