@@ -1065,6 +1065,7 @@ items:
     status: todo
     depends_on: []
     kind: task
+    refs: [https://github.com/donvargax/go-template-itos/issues/24]
   - id: T-83
     title: The engineering guides adopt the TigerStyle rules that fit, and say which they leave out
     phase: 1
