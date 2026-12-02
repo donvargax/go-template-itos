@@ -49,6 +49,34 @@ A project documents its state machines in section 6 of its architecture document
 view, made when the first one exists. For the critical ones, model checking (a statechart tool
 or TLA+) is an option, not a rule.
 
+### Rules adopted from TigerStyle
+
+These come from TigerBeetle's [TIGER_STYLE.md](https://github.com/tigerbeetle/tigerbeetle/blob/main/docs/TIGER_STYLE.md),
+which holds each rule's own wording. They are design rules, not checks: no command here
+enforces them yet, so a reviewer holds the work to them.
+
+- Keep control flow simple and explicit. Do not use recursion.
+- Put a bound on every loop, queue, retry and buffer that waits on the outside world, so
+  nothing waits or grows without limit.
+- State invariants positively, and split a compound condition into named steps so each
+  one reads on its own.
+- Handle every error. Do not discard one without a reason a reader can see.
+- Put units and qualifiers last in a name, so related names sort and read together
+  (`timeoutSeconds`, `latencyMsMax`, in the language's own casing).
+- Keep functions short, about 70 lines. In a test table, the lines that identify a case
+  do not count. Its braces, setup, assertions and comments between cases do.
+- Pass options explicitly at the call site. Do not leave a value to a library's default.
+- Before a design, sketch the load on network, disk, memory and CPU with
+  back-of-the-envelope numbers, so the slowest resource is known before code exists.
+- Keep the control plane apart from the data plane, and batch work across the boundary.
+
+Not adopted, and why:
+
+- Static allocation and the rules specific to Zig. They fit TigerBeetle's language and
+  workload, not these projects.
+- TigerStyle's rule to always say why in comments. Here code explains itself, tests carry
+  the why, and decisions go in decision records.
+
 ## Tests
 
 Specify public behavior before implementing it. Acceptance tests call public entry points,
