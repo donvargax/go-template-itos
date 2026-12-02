@@ -1089,3 +1089,4 @@ items:
     status: todo
     depends_on: []
     kind: task
+    refs: [https://github.com/donvargax/go-template-itos/issues/27]
