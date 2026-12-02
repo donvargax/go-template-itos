@@ -1902,8 +1902,6 @@
     features/README.md says which scenarios belong to the example and go with it. Prove it on main,
     stack/go and go/cli green in CI, Itos and Template check, the binary driver included, with one
     dispatched go/cli nightly green.
-  done_when:
-    - run: test ! -f features/cli.feature || grep -q "Did you mean 'version'" features/cli.feature
 - id: T-86
   type: fix
   title: A release reads git archive's whole output, so it never hangs on Windows
@@ -1924,5 +1922,65 @@
     must finish and the function return. Keep untar's refusal of names that leave the folder. Change
     nothing else in the release code, its workflow or T-84's tests. Prove it on go/cli green in CI,
     Itos and Template check, with one dispatched go/cli nightly green on every platform job.
+- id: T-87
+  type: docs
+  title: Propose how decisions and architecture docs stay true to the code
+  why: >
+    A proposal for the person to decide on, not a change to the template yet. The person's call of
+    2026-12-01: decisions live where they are enforced. A decision a check can enforce becomes that
+    check (a fitness function or a lint rule), with a header giving its why: the decision, its date,
+    the person's words and the alternatives rejected. A decision no check can enforce is a comment
+    at the line it governs, such as the kong fork note beside go.mod's replace. There is no separate
+    decision folder, and a generated index lists them all. Still open, in the person's words, is how
+    to keep the architecture docs truthful and generated where they are likely to drift from the
+    code. Write docs/plans/truthful-docs.md on its own branch, plan/truthful-docs, made from main
+    and pushed with itos push, never merged by this task. Smallest version first. It covers four
+    things. First, a table with one row per decision record in go/cli's docs/decisions (0001 to
+    0017), saying whether it becomes a check header (naming the check, existing or to come) or a
+    line comment (naming the file and line), or is dropped as no longer true, with the reason. The person added on 2026-12-01 that a decision which cannot be tested is the
+    exception: the default for every decision is a check with a why header, and a decision that
+    stays a line comment says in one line why no check can enforce it. The proposal counts the
+    exceptions and justifies each; a long list of exceptions means it is not done. Second, each arc42 section the branches have or could have, generated or hand-written and from
+    what: the building-block view from go list and the layer rules, the runtime view from the
+    scenarios, deployment from the release configuration, crosscutting concepts and decisions from
+    the generated index. Only intent stays hand-written (goals, constraints, risks), and short.
+    Third, the CI check that regenerates the generated parts and fails on any difference, built only
+    from upstream tools pinned through mise, naming the prior art for each piece. No program is
+    copied into tools/ (the person's call of 2026-11-29): a generator that no upstream tool provides
+    is named as a command for anti-slop or itos-cc, not written here. Fourth, MAP.md: generated from
+    package comments, or dropped, with a recommendation. It also says what the template ships and
+    what anti-slop init configures, since init owns the checks and must not assume this template's
+    layout. It names where today's text contradicts the call, such as docs/engineering.md saying
+    decisions go in decision records and the rule that a comment holds only what a tool reads, which
+    these decision comments would need an exception or a reading tool for. Name no private project.
   done_when:
-    - run: test ! -f internal/release/build.go || grep -rq "io.Pipe" internal/release/
+    - run: test -f docs/plans/truthful-docs.md || git merge-base --is-ancestor HEAD origin/main
+- id: T-88
+  type: ci
+  title: Mutation runs report survivors and never fail a push or a nightly
+  why: >
+    The person's call of 2026-11-30: mutation results report and never fail. The template still
+    fails a push and a nightly on a surviving mutant or an uncovered line: stack/go's and go/cli's
+    ci.yml and nightly.yml run itos-cc mutation run without --report-only, so every project made
+    from the template gets red mutation runs. Pin itos-cc 0.52.1 in tools/bin/pinned on stack/go (it
+    reports a flaky mutant under --report-only instead of failing; 0.48.0 to 0.52.1 name no breaking
+    change), with each platform's sum from the release's checksums.txt, and add --report-only to
+    every itos-cc mutation run in stack/go's and go/cli's ci.yml and nightly.yml and in the
+    stack and feature checks of itos-template.yaml (main holds them), the way itos-cc's own CI
+    does (its commit 7ca91f6). Keep every other
+    flag, --fail-uncovered=lines included: under --report-only an uncovered changed line is
+    reported, and a baseline, preparation, trial or coverage failure still fails. itos-cc.yaml's
+    exceptions stay as they are. Make the words agree: the comments over those steps, AGENTS.md's
+    Finishing paragraph on main, stack/go and go/cli, and on stack/go and go/cli docs/go.md,
+    docs/architecture/08-crosscutting-concepts.md and README.md wherever they say a survivor or an
+    uncovered line fails a push or a nightly, or that each survivor is killed per push. They say
+    instead that the push and the nightly report survivors and uncovered lines for a later review
+    and fail on nothing else; never reshape code to remove mutation sites, hand-edit generated
+    evidence or copy another project's mutation cache still holds. Decision records stay as written.
+    Land it down the branches: a ci commit on main for itos-template.yaml and AGENTS.md, then merge
+    main into stack/go with its change, then stack/go into go/cli with its change, each branch's
+    merge and change pushed together so no head names T-88 without its work. Prove it green in CI,
+    Itos and Template check on all three heads, with one dispatched go/cli nightly whose Mutation
+    step passes.
+  done_when:
+    - run: sh -c '! grep -h -E "itos-cc,? mutation,? run" .github/workflows/*.yml itos-template.yaml 2>/dev/null | grep -v -- "--report-only" | grep -q . && { test ! -f tools/bin/pinned || grep -A2 "^itos-cc)" tools/bin/pinned | grep -q "version=0.52.1"; }'

@@ -49,8 +49,9 @@ interrupt step is the example, `os.Interrupt` on Unix and `CTRL_BREAK_EVENT` on 
   failures, and keep what the scenarios cannot reach. Properties use `pgregory.net/rapid` in
   the domain's own tests; `FuzzCount` and `FuzzNewInput` are the fuzz targets.
 - Each domain reaches 80% statement coverage from its own tests (`tools/bin/domain-coverage`).
-- Mutation runs fresh in CI on each push. A surviving mutant is a missing test or scenario,
-  never an exception.
+- Mutation runs fresh in CI on each push, report-only: survivors and uncovered lines are
+  reported for a later review and fail neither the push nor the nightly. Never reshape code to
+  remove mutation sites.
 
 ## Gates by tier
 

@@ -59,8 +59,8 @@ GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1 go test ./features -count=1
 ```
 
 Its other gates are formatting, vet, golangci-lint, the architecture check,
-govulncheck, domain coverage of at least 80 percent and a fresh mutation run over the pushed
-commits; [docs/go.md](docs/go.md) describes each. `.github/workflows/ci.yml` runs them.
+govulncheck, domain coverage of at least 80 percent and a fresh, report-only mutation run over the pushed
+commits (survivors are reported, never fail the push); [docs/go.md](docs/go.md) describes each. `.github/workflows/ci.yml` runs them.
 
 ## Hooks
 

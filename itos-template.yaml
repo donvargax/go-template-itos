@@ -42,7 +42,7 @@ stacks:
       - [tools/bin/domain-coverage]
       - [tools/bin/pre-commit-check]
       - [go, run, ./tools/bin/pre-push-check]
-      - [tools/bin/pinned, itos-cc, mutation, run, --count, 10, internal]
+      - [tools/bin/pinned, itos-cc, mutation, run, --report-only, --count, 10, internal]
 
 features:
   - name: cli
@@ -63,7 +63,7 @@ features:
       # The binary driver runs only where its variable is set (decision 14); the word is
       # replaced by the answers like any other.
       - [env, GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1, go, test, ./features, -count=1]
-      - [tools/bin/pinned, itos-cc, mutation, run, --count, 10, --all-tests, cmd, internal]
+      - [tools/bin/pinned, itos-cc, mutation, run, --report-only, --count, 10, --all-tests, cmd, internal]
 
 questions:
   - name: name

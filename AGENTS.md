@@ -56,9 +56,9 @@ Do the work yourself and start no other agents.
 
 ## Finishing
 
-A change is done when its pushed head is green in CI. Mutation runs in CI on each
-push, fresh over the commits it brings, and a surviving mutant or a line no test reaches fails
-it. Kill each surviving mutant with a test; only a truly equivalent mutant may be excepted, with a reason for the person to
-review. Code a test does not reach needs a test, never an exception. Never reshape code merely
-to remove mutation sites, hand-edit generated evidence or copy another project's mutation
-cache.
+A change is done when its pushed head is green in CI. Mutation runs are `--report-only`: the
+push and the nightly report survivors and uncovered lines for a later review and fail on nothing
+else, so nobody repairs them per push. Write a test for code that no test reaches; the exception
+list in `itos-cc.yaml` stays as it is, and only a truly equivalent mutant may be added to it,
+with a reason for the person to review. Never reshape code merely to remove mutation sites,
+hand-edit generated evidence or copy another project's mutation cache.
