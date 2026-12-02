@@ -1607,8 +1607,10 @@
     and pushed with itos push, never merged by this task. Smallest version first. It covers four
     things. First, a table with one row per decision record in go/cli's docs/decisions (0001 to
     0017), saying whether it becomes a check header (naming the check, existing or to come) or a
-    line comment (naming the file and line), or is dropped as no longer true, with the reason.
-    Second, each arc42 section the branches have or could have, generated or hand-written and from
+    line comment (naming the file and line), or is dropped as no longer true, with the reason. The person added on 2026-12-01 that a decision which cannot be tested is the
+    exception: the default for every decision is a check with a why header, and a decision that
+    stays a line comment says in one line why no check can enforce it. The proposal counts the
+    exceptions and justifies each; a long list of exceptions means it is not done. Second, each arc42 section the branches have or could have, generated or hand-written and from
     what: the building-block view from go list and the layer rules, the runtime view from the
     scenarios, deployment from the release configuration, crosscutting concepts and decisions from
     the generated index. Only intent stays hand-written (goals, constraints, risks), and short.
