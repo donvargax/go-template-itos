@@ -1555,3 +1555,28 @@
   done_when:
     - run: test ! -d tools/bin/release-version || grep -q "retire the count command" tools/bin/release-version/main_test.go
     - run: test ! -d tools/bin/release-version || grep -q "Upgrading:" docs/go.md
+- id: T-85
+  type: test
+  title: The generic CLI and completion scenarios run on stable commands, not on the example count
+  why: >
+    Backport request #27, its first half: the generic CLI and completion scenarios stop depending on
+    the example count command, so a made project can later remove the example without losing them.
+    The removal itself, its guide and the checks accepting zero domain packages, is a later item
+    that waits for the template's checks to move to upstream tools (#26), since those are the checks
+    it changes. On go/cli, after merging main and stack/go down so the ledger has this entry, as
+    test commits: each scenario in features/cli.feature and features/completion.feature that runs
+    count only as a convenient command moves onto a stable command, version or completion, keeping
+    its ID, its tags and what it asserts, with only the command line, the file it needs and the
+    suggested command's name changing. Scenarios whose behaviour is count's own stay on count: an
+    argument completed as a file path (ID-COMPL-03) and an interrupt while count waits on standard
+    input (ID-CLI-14, ID-CLI-15). Harvest the moves from the project made from this template that
+    did this first, donvargaxdev/anti-slop commit 1426ea0 (its pull request 26), keeping a comment
+    naming it as the source where code is taken. Prove the unknown-command suggestion and the
+    top-level completion list (ID-CLI-04, ID-CLI-16, ID-COMPL-01, ID-COMPL-07) without naming count:
+    they list or suggest a stable command. Drop any step or fixture only the moved scenarios used
+    and nothing uses now. Change no product code; if a moved scenario fails, stop and report it.
+    features/README.md says which scenarios belong to the example and go with it. Prove it on main,
+    stack/go and go/cli green in CI, Itos and Template check, the binary driver included, with one
+    dispatched go/cli nightly green.
+  done_when:
+    - run: test ! -f features/cli.feature || grep -q "Did you mean 'version'" features/cli.feature
