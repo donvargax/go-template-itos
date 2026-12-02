@@ -1077,8 +1077,8 @@ items:
   - id: T-84
     title: The release tooling's tests cover a breaking removal, a range with no release and a dependency-only range
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
     refs: [https://github.com/donvargax/go-template-itos/issues/29]
