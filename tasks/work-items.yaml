@@ -1102,3 +1102,10 @@ items:
       lines joined with a five-space indent (quote(), main.go:310), so a footer whose later lines
       are migration steps (a '- ' list) may leave the quote or render as one paragraph. T-84's test
       used a one-line footer. Check how GitHub renders a multi-step footer before changing anything.
+  - id: T-86
+    title: A release reads git archive's whole output, so it never hangs on Windows
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task

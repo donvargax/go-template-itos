@@ -1574,3 +1574,25 @@
     dispatched go/cli nightly green.
   done_when:
     - run: test ! -f features/cli.feature || grep -q "Did you mean 'version'" features/cli.feature
+- id: T-86
+  type: fix
+  title: A release reads git archive's whole output, so it never hangs on Windows
+  why: >
+    Found by T-85's go/cli nightly (2026-12-02): on windows-1of2, release-version's
+    TestBreakingRemoval, added by T-84, hangs ten minutes in internal/release's extract at cmd.Wait
+    (build.go:186). extract reads git archive's tar from a pipe and stops at the tar's end marker,
+    draining the rest only when untar fails. git archive pads its output to whole 10240-byte
+    records, so up to about 10 KB stays unread after the end marker. Linux and macOS pipes hold 64
+    KB and git exits; a Windows pipe holds about 4 KB, so git blocks writing the padding and Wait
+    never returns. Whether it hangs depends only on the archive's size, so any release can hit it on
+    Windows. On go/cli, after merging main and stack/go down so the ledger has this entry, in one
+    fix commit naming T-86, its test committed first in a test commit and seen to hang or fail
+    before the fix: extract always reads the pipe to its end before Wait, whatever untar returned,
+    and still returns untar's error first. Make it testable without git by moving the
+    read-then-drain into a function over an io.Reader, and test it over an io.Pipe, which holds
+    nothing, with a writer sending a small tar followed by a full record of zero padding: the writer
+    must finish and the function return. Keep untar's refusal of names that leave the folder. Change
+    nothing else in the release code, its workflow or T-84's tests. Prove it on go/cli green in CI,
+    Itos and Template check, with one dispatched go/cli nightly green on every platform job.
+  done_when:
+    - run: test ! -f internal/release/build.go || grep -rq "io.Pipe" internal/release/
