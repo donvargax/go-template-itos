@@ -184,6 +184,24 @@ enters.
 GitHub schedules a workflow from the default branch only. A project whose default branch has the
 code gets the nightly from its `schedule`.
 
+## The TigerStyle rules in Go
+
+`docs/engineering.md` lists the rules adopted from TigerStyle. No check here enforces them
+yet, so a reviewer holds the work to them. Where Go changes a rule, this is its form:
+
+- A bound is a `context` deadline or cancel, a bounded channel, a capped slice or a counted
+  `for` loop. A retry takes a count and a delay. A queue is a buffered channel with a size.
+  A read from outside uses `io.LimitReader` or an equivalent cap.
+- Names are camelCase with the unit or qualifier last: `timeoutSeconds`, `latencyMsMax`,
+  `retriesMax`, `sizeBytes`. Use `time.Duration` for a span where a type can carry the unit.
+- Options are set at the call site. Build `&http.Client{Timeout: timeoutSeconds * time.Second}`
+  and never use `http.DefaultClient`, `http.Get` or a `http.Server` with no timeouts.
+- Handle every returned `error`: return it with context, or say why it is dropped. Do not
+  assign it to `_`.
+- No recursion: walk a tree with an explicit stack and a depth limit.
+- Test tables are `[]struct{...}` literals. Only each case's own lines are free of the
+  70-line count; the loop, setup and assertions around them count.
+
 ## Quality checks
 
 CI's `static` and `test` jobs run these checks in order:

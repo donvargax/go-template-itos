@@ -38,6 +38,7 @@ Do the work yourself and start no other agents.
 
 - Keep thin entry points over domain-owned behavior through ports. The domain knows no UI,
   filesystem implementation, JSON or exit codes.
+- Model stateful logic as an explicit state machine; see `docs/engineering.md`.
 - Test with fakes, never mocks, and give each port a contract suite that holds its fake and
   its adapters to the same behavior.
 - Code differing by OS takes the OS as a value. Build tags hold only a call unavailable on one
