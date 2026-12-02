@@ -302,3 +302,65 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 	}
 	return string(out)
 }
+
+// A breaking removal from v0.0.5, and the ranges that must not release it as
+// one, over example repositories (go-template-itos#29): a fix! header with an
+// Upgrading footer in its last paragraph releases 0.1.0, a minor before 1.0;
+// the same fix as a plain fix with only a docs/upgrading.md change releases a
+// patch, since an upgrading note alone marks no break; a range of only docs,
+// ci and test commits releases nothing. A dependency-only range is
+// TestBinaryMoved's.
+func TestBreakingRemoval(t *testing.T) {
+	const footer = "\n\nThe command had no users left.\n\nUpgrading: replace `count` with `wc` in your scripts.\nTask: T-1"
+	cases := []struct {
+		name     string
+		messages []string // one commit each, with the file it changes
+		files    []string
+		bump     string
+		next     string
+		says     string
+	}{
+		{name: "a fix! header with an Upgrading footer",
+			messages: []string{"fix(cli)!: retire the count command" + footer},
+			files:    []string{"cmd/go-template-itos/count.go"},
+			bump:     "minor", next: "0.1.0", says: "1 breaking change(s), before 1.0 a minor: 0.1.0"},
+		{name: "a plain fix with only an upgrading note",
+			messages: []string{"fix(cli): retire the count command" + footer},
+			files:    []string{"docs/upgrading.md"},
+			bump:     "patch", next: "0.0.6", says: "1 fix(es), no feat and no breaking change: 0.0.6"},
+		{name: "docs, ci and test commits",
+			messages: []string{"docs: say so", "ci: run it", "test: prove it"},
+			files:    []string{"docs/say.md", ".github/workflows/ci.yml", "cmd/go-template-itos/other_test.go"},
+			bump:     "none", says: "nothing to release"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			repo := releasetest.Example(t, true)
+			releasetest.Git(t, repo, "tag", "--delete", "v0.1.0")
+			releasetest.Git(t, repo, "tag", "v0.0.5")
+			for i, message := range c.messages {
+				text := "text\n"
+				if strings.HasSuffix(c.files[i], ".go") {
+					text = "package main\n"
+				}
+				releasetest.Change(t, filepath.Join(repo, c.files[i]), "", text)
+				releasetest.Commit(t, repo, message)
+			}
+			t.Chdir(repo)
+			var stdout, stderr bytes.Buffer
+			if code := run(nil, &stdout, &stderr); code != 0 {
+				t.Fatalf("exit %d: %s", code, stderr.String())
+			}
+			want := "bump=" + c.bump + "\n"
+			if c.next != "" {
+				want = "next=" + c.next + "\n" + want
+			}
+			if !strings.Contains(stdout.String(), want) {
+				t.Errorf("stdout does not hold %q:\n%s", want, stdout.String())
+			}
+			if !strings.Contains(stderr.String(), c.says) {
+				t.Errorf("stderr does not say %q:\n%s", c.says, stderr.String())
+			}
+		})
+	}
+}
