@@ -1482,3 +1482,24 @@
     --ref v0.4.0 pins a release and v0.4.0 is the newest, and what v0.4.0 brings over v0.3.0: a made
     project needs no itos, with the exit codes, two scenario drivers, nightly, release and image of
     decisions 13 to 17. v0.3.0's sentence is kept as that release's.
+- id: T-82
+  type: docs
+  title: docs/engineering.md says to model stateful logic as an explicit state machine
+  why: >
+    Backport request #24. Docs only, on main, then merged down to stack/go and go/cli.
+    docs/engineering.md's Design section gains a short part on modelling stateful logic as an
+    explicit state machine: when code has modes or steps (a lifecycle, a protocol or parser state,
+    retries, an analyzer that tracks what a loop or function has seen), write it as a small table of
+    states, events and transitions with guards, not nested conditions and flags. A transition the
+    table does not allow is an error the code returns, never a fallthrough. Tests cover every
+    transition in the table, the refused ones included. Give one example table in plain Markdown,
+    language-neutral, since main has no code; a small lifecycle such as a job that is queued,
+    running, done or failed, with one guard and one refused transition, is enough. Say that a
+    project documents its state machines in its architecture document's section 6, the runtime view,
+    made when the first one exists, and that the critical ones can be model-checked (a statechart
+    tool, or TLA+), as an option, not a rule. AGENTS.md gains one line under Code boundaries
+    pointing to it. Keep the part short; the issue's 6,000-line analyzer story is the why, not text
+    to copy, and no other project is named. Add no check, lint rule or tool. Prove it on main,
+    stack/go and go/cli green in CI, Itos and Template check.
+  done_when:
+    - run: grep -qi "state machine" docs/engineering.md && grep -qi "state machine" AGENTS.md

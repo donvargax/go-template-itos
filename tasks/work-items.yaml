@@ -1058,3 +1058,10 @@ items:
     status: done
     depends_on: []
     kind: task
+  - id: T-82
+    title: docs/engineering.md says to model stateful logic as an explicit state machine
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task
