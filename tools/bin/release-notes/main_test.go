@@ -183,3 +183,65 @@ func TestMovedFirstRelease(t *testing.T) {
 		t.Errorf("readMoved with no last release = %q, %v; want nothing read", n.Moved, err)
 	}
 }
+
+// A breaking removal from v0.0.5, read from a real repository the way the
+// notes read it (go-template-itos#29): the fix! header and the steps of its
+// Upgrading footer are both quoted under Upgrading; the same commit as a plain
+// fix with only a docs/upgrading.md change is no breaking change, its footer
+// quoted as an upgrading note and nothing more.
+func TestBreakingRemoval(t *testing.T) {
+	const footer = "\n\nThe command had no users left.\n\nUpgrading: replace `count` with `wc` in your scripts.\nTask: T-1"
+	cases := []struct {
+		name, header, file string
+		says, not          []string
+	}{
+		{name: "a fix! header with an Upgrading footer", header: "fix(cli)!: retire the count command", file: "cmd/go-template-itos/count.go",
+			says: []string{
+				"1 fix and 1 breaking change",
+				"   - Breaking, ",
+				" `fix(cli)!: retire the count command`:\n     > fix(cli)!: retire the count command\n",
+				"     > replace `count` with `wc` in your scripts.\n",
+			}},
+		{name: "a plain fix with only an upgrading note", header: "fix(cli): retire the count command", file: "docs/upgrading.md",
+			says: []string{
+				"1 fix and 0 breaking changes",
+				"     > replace `count` with `wc` in your scripts.\n",
+			},
+			not: []string{"Breaking, "}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			repo := releasetest.Example(t, true)
+			releasetest.Git(t, repo, "tag", "--delete", "v0.1.0")
+			releasetest.Git(t, repo, "tag", "v0.0.5")
+			text := "text\n"
+			if strings.HasSuffix(c.file, ".go") {
+				text = "package main\n"
+			}
+			releasetest.Change(t, filepath.Join(repo, c.file), "", text)
+			releasetest.Commit(t, repo, c.header+footer)
+			t.Chdir(repo)
+			n := notes{Version: "0.1.0", Repository: repository, From: "v0.0.5"}
+			var err error
+			if n.Commits, err = commits("v0.0.5..HEAD"); err != nil {
+				t.Fatal(err)
+			}
+			n.Upgrading = upgrading(n.Commits)
+			got, err := n.render()
+			if err != nil {
+				t.Fatal(err)
+			}
+			upgrade := got[strings.Index(got, "## Upgrading"):]
+			for _, want := range c.says {
+				if !strings.Contains(got, want) {
+					t.Errorf("the notes lack %q:\n%s", want, got)
+				}
+			}
+			for _, unwanted := range c.not {
+				if strings.Contains(upgrade, unwanted) {
+					t.Errorf("Upgrading holds %q:\n%s", unwanted, upgrade)
+				}
+			}
+		})
+	}
+}
