@@ -1131,7 +1131,7 @@ items:
     depends_on: []
     kind: task
   - id: shared-go-ci-v2
-    title: "Shared Go CI, version two: the Nightly red issue and shards balanced by saved timings"
+    title: "Shared Go CI: call itos-cc's tests commands for the fast set, the sharded nightly and the Nightly red issue"
     phase: 1
     owner: null
     status: todo
@@ -1147,4 +1147,15 @@ items:
       the last full run's saved timings, as itos-cc's cd.yml does. Deferred because version one
       first has to save those timings; balancing needs a few nights of them and a way to read the
       last run's artifact.
+
+      Superseded scope (the person, 2026-12-03): the selection is itos-cc's, a command group of its
+      own (tests plan FROM TO, tests smoke check, tests report), delegated to itos-cc. Once itos-cc
+      releases it, the shared workflow installs that release pinned and calls it: tests smoke check
+      as a static step; tests plan over the push's or pull request's range for the fast set (smoke
+      plus the scenarios and Go tests the change names, scenarios first) and on schedule and
+      dispatch for the full run's shards, balanced by recorded time; tests report over each go test
+      -json for the skipped tests and scenarios in the summary, the saved timings and the Nightly
+      red issue's body, the workflow opening, commenting on and closing that issue. The template's
+      smoke files take the shape itos-cc defines: go/cli one scenario per feature file, stack/go a
+      Go test per package. This item then closes #32.
     refs: [https://github.com/donvargax/go-template-itos/issues/32]
