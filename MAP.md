@@ -43,3 +43,12 @@ test command. Add an entry for each slice or domain; say where to look, not what
 - Start: `.github/workflows/nightly.yml` and the `tools/bin/nightly-*` and `e2e-coverage` it
   runs; `nightly-report` writes the issue. Fuzz targets are `Fuzz*` tests.
 - Test: `go test ./tools/bin/nightly-report/`; the rest runs in the nightly.
+
+## Test selection
+
+- Start: `.github/workflows/go-ci.yml`, which installs a pinned `itos-cc` and runs what
+  `itos-cc tests plan` selects, and `features/smoke.yaml`, the smoke set that
+  `itos-cc tests smoke check` holds complete: one scenario of each feature file and one test of
+  each package with unit tests.
+- Harness: `features/select.go` (`-godog.tags` and `-godog.format` beside `-scenarios`); a change
+  names more tests with a `Scenarios: ID-...` or `Test: <package> <TestName>` commit trailer.

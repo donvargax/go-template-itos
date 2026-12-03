@@ -1982,8 +1982,6 @@
     merge and change pushed together so no head names T-88 without its work. Prove it green in CI,
     Itos and Template check on all three heads, with one dispatched go/cli nightly whose Mutation
     step passes.
-  done_when:
-    - run: sh -c '! grep -h -E "itos-cc,? mutation,? run" .github/workflows/*.yml itos-template.yaml 2>/dev/null | grep -v -- "--report-only" | grep -q . && { test ! -f tools/bin/pinned || grep -A2 "^itos-cc)" tools/bin/pinned | grep -q "version=0.52.1"; }'
 - id: T-89
   type: ci
   title: A shared Go CI workflow any repository calls, its shell before the test selection
@@ -2020,5 +2018,73 @@
     Prove it with a pull request from a branch into go/cli whose run is green with each job's
     step durations in the summary, then land it through itos push; CI, Itos and Template check
     green on all three heads. #32 stays open until shared-go-ci-v2 lands.
+- id: T-90
+  type: ci
+  title: The shared Go CI runs the smoke set and the named scenarios and tests that itos-cc plans
+  why: >
+    shared-go-ci-v2, first half, built to itos-cc's tests interface v1 (settled 2026-12-03 by
+    itos-cc's manager; its commands tests smoke check, tests plan and tests report). The shared
+    workflow go-ci.yml stops running go test ./... on every push: it installs a pinned itos-cc
+    and runs what tests plan says, scenarios first. Install: input itos_cc_version, default the
+    release that ships tests plan and report, downloaded from github.com/donvargax/itos-cc's
+    release for the runner's system and checked against a sha256 written in the workflow for
+    linux amd64 and arm64, darwin amd64 and arm64 and windows amd64, into RUNNER_TEMP, never
+    into the caller's tree. A plan job: checkout with full history, the setup-go cache rule,
+    itos-cc tests smoke check (its exit 1 fails the run), then itos-cc tests plan --json with
+    --smoke from the smoke_file input when given. On pull_request the range is the base SHA to
+    the head, with an --issue file per issue the pull request closes (GraphQL
+    closingIssuesReferences, its body written by gh or curl into RUNNER_TEMP, the token reading
+    issues and pull requests); on push it is before to the SHA. A range git cannot read (a new
+    branch's zeros, a before outside the fetched history) runs --full instead and the summary
+    says why. On schedule and workflow_dispatch it is --full --shards from the full_shards input
+    (default 4). A timings file restored from actions/cache under a key naming the runner and
+    the branch is passed as --timings. The plan's reasons go to the summary, and its jobs become
+    the test matrix. A static job keeps build, vet and gofmt. Each test job runs the job's
+    command with bash -c, with go_test_env, and keeps its exit status. A unit job runs under
+    GOFLAGS='-json -count=1' and pipes the events through itos-cc tests report --timings; a
+    scenario job runs under GOFLAGS=-count=1, its command writing the Cucumber JSON to the
+    plan's report path, then runs itos-cc tests report on that file with --timings (interface
+    diff 1 of 2026-12-03). Either way the step summary gets skipped tests with reasons, failures
+    and the slowest, and the job uploads its events or Cucumber file as the artifact
+    go-test-json-<runner>-<job name>. A last job, if always(), merges every job's events into
+    the timings file with tests report --timings and saves it to the cache under a new key, and
+    writes the step durations as today. No script of its own beyond short shell steps; no itos.
+    The template: features/smoke.yaml on stack/go, one Go test per package with unit tests
+    (stack/go has no feature file), and on go/cli one scenario per feature file, each with a
+    why, passing tests smoke check. go/cli's features harness takes a -godog.tags flag with
+    godog's meaning, a comma-separated list of tags any of which selects a scenario, combined
+    with the @wip and leave-out rules, and a -godog.format flag adding godog's formatter for it
+    (cucumber:<file> writes the Cucumber JSON beside the usual pretty output), so tests plan's
+    default scenario command runs unchanged; -scenarios, -shard and -timings stay. The README's
+    Calling the shared CI says what the caller's smoke file holds, which inputs exist and that
+    callers grant issues and pull-requests read. Prove it with a pull request into go/cli whose
+    run shows the smoke set and a Scenarios trailer's scenario in the plan and the summary, then
+    one workflow_dispatch run of the full suite in shards, green; CI, Itos and Template check
+    green on all three heads.
   done_when:
-    - run: sh -c 'grep -q "shared workflows" LICENSE-EXCEPTION && { test ! -f go.mod || { test -f .github/workflows/go-ci.yml && grep -q "go-ci.yml" .github/workflows/ci.yml && grep -q "Calling the shared CI" README.md ; }; }'
+    - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && test -f features/smoke.yaml && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'
+- id: T-91
+  type: ci
+  title: A shared workflow keeps the Nightly red issue, and the template's own report program goes
+  why: >
+    shared-go-ci-v2, second half: the Nightly red issue moves from the template's
+    tools/bin/nightly-report into a shared, reusable workflow, .github/workflows/go-nightly-red.yml
+    on stack/go (on: workflow_call), so no project keeps its own report program. A caller's nightly
+    ends with one job calling it, needing every other job, with issues: write and actions: read. It
+    downloads the run's artifacts named go-test-json-* (go-ci.yml's, T-90, and any the caller's own
+    jobs keep under that prefix), reads the run's jobs from the jobs API for each red job and its
+    failed steps, and, with a pinned itos-cc installed as go-ci.yml installs it, runs itos-cc tests
+    report --nightly-red JOB=FILE for the failing tests. A red night opens the branch's issue,
+    titled Nightly red on <branch>, or comments on it when one is open; a green night closes it. The
+    body names each red job, its failed steps, then itos-cc's failing tests. The template's stack/go
+    and go/cli nightly.yml run their every-test-on-each-platform part as calls of go-ci.yml
+    (ubuntu-latest, macos-latest and windows-latest, the full suite in shards as a schedule or
+    dispatch makes it), keep the explore job, which uploads its go test -json under the
+    go-test-json- prefix, and end with the call of go-nightly-red.yml; tools/bin/nightly-report and
+    what names it (MAP.md, docs/go.md) go. go-nightly-red.yml is template_only like go-ci.yml, and a
+    render's nightly calls both pinned, as its ci.yml does. Lands after T-90, whose artifact names
+    and install it uses. Prove it with dispatched nightlies of go/cli: one made red on purpose on a
+    throwaway branch, whose issue opens with the red job, step and test, then one green, which
+    closes it, and the branch removed; CI, Itos and Template check green on all three heads.
+  done_when:
+    - run: sh -c 'test ! -f go.mod || { test -f .github/workflows/go-nightly-red.yml && test ! -e tools/bin/nightly-report && grep -q go-nightly-red.yml .github/workflows/nightly.yml; }'

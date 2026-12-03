@@ -10,6 +10,8 @@ on:
 permissions:
   contents: read
   actions: read
+  issues: read
+  pull-requests: read
 
 # A newer push cancels a pull request's older run; a branch's pushes each keep theirs.
 concurrency:
@@ -58,8 +60,8 @@ jobs:
             tools/bin/pinned gitleaks git --redact --log-opts="$BASE..$HEAD"
           fi
 
-  # The shared Go CI: build, vet, gofmt and the tests, then each job's step durations in the run's
-  # summary. It is the template's workflow, called at a pinned commit; to take a newer one, move
+  # The shared Go CI: build, vet and gofmt, the tests itos-cc plans (the smoke set and what a change
+  # names), then each job's step durations in the run's summary. It is the template's workflow, called at a pinned commit; to take a newer one, move
   # the commit and read what changed first. The scenarios run in process by default; the binary
   # driver runs only where its variable is set (decision 14): here, which every test step
   # inherits, and in the nightly. RAPID_CHECKS=1: each property of the domain on one random case.

@@ -122,9 +122,12 @@ The platform jobs run on pull requests and on pushes to any branch but main, so 
 template's own direct pushes and, in a made project, on the pull request before its main push.
 
 The `test` job is a call to `.github/workflows/go-ci.yml`, the shared Go workflow any repository
-calls pinned to a SHA (the README's Calling the shared CI): build, vet, gofmt, `go test ./...` and
-each job's step durations in the run's summary. The test selection is not in it; a later item
-(shared-go-ci-v2) wires itos-cc's commands in. `proof` keeps what it does not run, the domain
+calls pinned to a SHA (the README's Calling the shared CI): build, vet and gofmt, then the tests
+`itos-cc tests plan` selects (the smoke set in `features/smoke.yaml` plus what a change's
+trailers and closed issues name; the full suite in shards on a schedule or by hand), each job
+reported through `itos-cc tests report`, and each job's step durations in the run's summary. It
+installs an itos-cc release whose sha256 sums are written in `go-ci.yml`; moving the release is
+a change of that table. `proof` keeps what it does not run, the domain
 coverage and the mutation run. `go-ci.yml` is `template_only`, so a render has no copy: its
 `ci.yml` is `ci.yml.project`, the same file with the call at the template's address and a pinned
 commit, which setup moves over `ci.yml`. Replacing the project name would rewrite that address, so
