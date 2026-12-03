@@ -1173,3 +1173,4 @@ items:
       go-template-@itos@, which a caller copying it cannot use. Fix once itos-template can keep a
       literal verbatim in chosen places (friction reported to itos-template), or by another way that
       shows the real address here and survives the render.
+    refs: [https://github.com/donvargax/itos-template/issues/13]
