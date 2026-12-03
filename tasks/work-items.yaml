@@ -1159,3 +1159,17 @@ items:
       smoke files take the shape itos-cc defines: go/cli one scenario per feature file, stack/go a
       Go test per package. This item then closes #32.
     refs: [https://github.com/donvargax/go-template-itos/issues/32]
+  - id: readme-shared-ci-address
+    title: The template's own README shows the shared CI's real address
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: [T-89]
+    kind: idea
+    why: >
+      T-89 writes the shared workflow's address in stack/go's and go/cli's README.md and
+      ci.yml.project as go-template-@itos@, so a render's name replacement leaves it alone, and a
+      setup step restores it in a render. On the template's own pages the example then reads
+      go-template-@itos@, which a caller copying it cannot use. Fix once itos-template can keep a
+      literal verbatim in chosen places (friction reported to itos-template), or by another way that
+      shows the real address here and survives the render.
