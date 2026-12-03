@@ -1728,3 +1728,28 @@
     Template check green on all three heads.
   done_when:
     - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && test -f features/smoke.yaml && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'
+- id: T-91
+  type: ci
+  title: A shared workflow keeps the Nightly red issue, and the template's own report program goes
+  why: >
+    shared-go-ci-v2, second half: the Nightly red issue moves from the template's
+    tools/bin/nightly-report into a shared, reusable workflow, .github/workflows/go-nightly-red.yml
+    on stack/go (on: workflow_call), so no project keeps its own report program. A caller's nightly
+    ends with one job calling it, needing every other job, with issues: write and actions: read. It
+    downloads the run's artifacts named go-test-json-* (go-ci.yml's, T-90, and any the caller's own
+    jobs keep under that prefix), reads the run's jobs from the jobs API for each red job and its
+    failed steps, and, with a pinned itos-cc installed as go-ci.yml installs it, runs itos-cc tests
+    report --nightly-red JOB=FILE for the failing tests. A red night opens the branch's issue,
+    titled Nightly red on <branch>, or comments on it when one is open; a green night closes it. The
+    body names each red job, its failed steps, then itos-cc's failing tests. The template's stack/go
+    and go/cli nightly.yml run their every-test-on-each-platform part as calls of go-ci.yml
+    (ubuntu-latest, macos-latest and windows-latest, the full suite in shards as a schedule or
+    dispatch makes it), keep the explore job, which uploads its go test -json under the
+    go-test-json- prefix, and end with the call of go-nightly-red.yml; tools/bin/nightly-report and
+    what names it (MAP.md, docs/go.md) go. go-nightly-red.yml is template_only like go-ci.yml, and a
+    render's nightly calls both pinned, as its ci.yml does. Lands after T-90, whose artifact names
+    and install it uses. Prove it with dispatched nightlies of go/cli: one made red on purpose on a
+    throwaway branch, whose issue opens with the red job, step and test, then one green, which
+    closes it, and the branch removed; CI, Itos and Template check green on all three heads.
+  done_when:
+    - run: sh -c 'test ! -f go.mod || { test -f .github/workflows/go-nightly-red.yml && test ! -e tools/bin/nightly-report && grep -q go-nightly-red.yml .github/workflows/nightly.yml; }'
