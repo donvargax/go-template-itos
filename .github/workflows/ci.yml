@@ -16,8 +16,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Every job calls plain commands and sets the toolchain with the project's own go-toolchain
-# action, and a draft pull request waits for ready_for_review.
+# Every job but the test call runs plain commands and sets the toolchain with the project's own
+# go-toolchain action, and a draft pull request waits for ready_for_review.
 jobs:
   static:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
@@ -53,7 +53,17 @@ jobs:
             tools/bin/pinned gitleaks git --redact --log-opts="$BASE..$HEAD"
           fi
 
+  # The shared Go CI (go-ci.yml): build, vet, gofmt and the tests, then each job's step durations
+  # in the run's summary. A made project calls the template's copy of it at a pinned commit
+  # instead (ci.yml.project). RAPID_CHECKS=1: each property of the domain on one random case.
   test:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    uses: ./.github/workflows/go-ci.yml
+    with:
+      go_test_env: RAPID_CHECKS=1
+
+  # What the shared workflow does not run: the domain's coverage floor and the mutation proof.
+  proof:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
@@ -61,10 +71,6 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/go-toolchain
-      - name: Tests
-        run: go test ./...
-        env:
-          RAPID_CHECKS: 1
       - run: tools/bin/domain-coverage
       # Mutation runs fresh on each push, over the commits this run judges: from the pull
       # request's base or the push's before, seeded by it. A branch's first push (before is

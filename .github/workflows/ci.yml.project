@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main, "stack/**", "go/**"]
+  push:
+    branches: [main, "stack/**", "go/**"]
+
+permissions:
+  contents: read
+  actions: read
+
+# A newer push cancels a pull request's older run; a branch's pushes each keep theirs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every job but the test call runs plain commands and sets the toolchain with the project's own
+# go-toolchain action, and a draft pull request waits for ready_for_review.
+jobs:
+  static:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      # The whole history, which the credential scan walks.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/go-toolchain
+      - name: gofmt
+        run: "! gofmt -l internal | grep ."
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go mod verify
+      - run: go mod tidy -diff
+      - run: tools/bin/pinned golangci-lint run ./...
+      - run: tools/bin/architecture-check
+      - run: tools/bin/pre-commit-check
+      - run: go run ./tools/bin/pre-push-check
+      - run: go tool actionlint
+      - run: tools/bin/govulncheck
+      # The commits this run judges: from the pull request's base or the push's before, and the
+      # whole history when before is all zeros, a branch's first push.
+      - name: Credential scan of the pushed commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "${BASE//0/}" ]; then
+            tools/bin/pinned gitleaks git --redact
+          else
+            tools/bin/pinned gitleaks git --redact --log-opts="$BASE..$HEAD"
+          fi
+
+  # The shared Go CI: build, vet, gofmt and the tests, then each job's step durations in the run's
+  # summary. It is the template's workflow, called at a pinned commit; to take a newer one, move
+  # the commit and read what changed first. RAPID_CHECKS=1: each property of the domain on one
+  # random case.
+  test:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
+    with:
+      go_test_env: RAPID_CHECKS=1
+
+  # What the shared workflow does not run: the domain's coverage floor and the mutation proof.
+  proof:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/go-toolchain
+      - run: tools/bin/domain-coverage
+      # Mutation runs fresh on each push, over the commits this run judges: from the pull
+      # request's base or the push's before, seeded by it. A branch's first push (before is
+      # all zeros) runs the packages with no --since, seeded by the head. The run is --report-only:
+      # a surviving mutant or a line no test reaches is reported for a later review and does not
+      # fail the step; a baseline, preparation, trial or coverage failure still does.
+      - name: Mutation
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -z "${BASE//0/}" ]; then
+            tools/bin/pinned itos-cc mutation run --report-only --count 10 --seed "$HEAD" internal
+          else
+            tools/bin/pinned itos-cc mutation run --report-only --count 10 --since "$BASE" --seed "$BASE" --fail-uncovered=lines internal
+          fi
+
+  # What a push judges on each platform (decision 15): Linux runs every test, the import rules'
+  # fixtures included; macOS and Windows run the tests of internal, with each platform's paths,
+  # shell and line endings, which is what breaks on Windows first. The rest of each platform's
+  # tests wait for the nightly (nightly.yml), a day late and never lost. The repository is public,
+  # so the minutes are free. They run on pull requests and on pushes to any branch but main: the
+  # template lands by direct push to its branches, and a made project's main push follows a merged
+  # pull request that ran them.
+  platform:
+    name: Go tests (${{ matrix.os }})
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name == 'pull_request' || github.ref != 'refs/heads/main') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, packages: ./... }
+          - { os: macos-latest, packages: ./internal/... }
+          - { os: windows-latest, packages: ./internal/... }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/go-toolchain
+      - name: Tests
+        run: go test ${{ matrix.packages }} -count=1
+        env:
+          RAPID_CHECKS: 1
+      - name: Import boundary self-test
+        if: ${{ runner.os == 'Linux' }}
+        run: tools/bin/architecture-check
