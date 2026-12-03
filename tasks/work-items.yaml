@@ -1158,6 +1158,9 @@ items:
       red issue's body, the workflow opening, commenting on and closing that issue. The template's
       smoke files take the shape itos-cc defines: go/cli one scenario per feature file, stack/go a
       Go test per package. This item then closes #32.
+
+      Specified as T-90 (the plan, the matrix, report and timings) and T-91 (the Nightly red
+      workflow and the template's nightly), 2026-12-03, against itos-cc's tests interface v1.
     refs: [https://github.com/donvargax/go-template-itos/issues/32]
   - id: readme-shared-ci-address
     title: The template's own README shows the shared CI's real address
