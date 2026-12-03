@@ -26,6 +26,11 @@
 // (itos.yaml's tests.scenario.run), so -scenarios takes that expression and
 // is turned here into godog's filter. A scenario tagged @wip never runs.
 //
+// itos-cc's tests plan runs go test ./features -godog.tags=<tags>
+// -godog.format=cucumber:<file>: -godog.tags takes tags joined by commas, any
+// of which selects a scenario, and -godog.format adds godog's formatter beside
+// the pretty output (select.go).
+//
 // The scenarios run go-template-itos as another process, where Go records
 // coverage only for a binary built with -cover and run with GOCOVERDIR naming
 // an existing folder (go.dev/doc/build-cover); go test's own -cover sees none
@@ -69,7 +74,7 @@ func TestFeatures(t *testing.T) {
 		t.Logf("ran nothing: the binary driver runs only with %s=1; the scenarios run in process under go test ./cmd/go-template-itos", binaryDriverVariable)
 		return
 	}
-	filter, err := TagFilter(Selection(), ".")
+	filter, err := Filter(".")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +93,7 @@ func TestFeatures(t *testing.T) {
 		Name:                "go-template-itos",
 		ScenarioInitializer: func(sc *godog.ScenarioContext) { Initialize(sc, &binary{root: root, bin: bin}) },
 		Options: &godog.Options{
-			Format:   "pretty",
+			Format:   Format(root),
 			Paths:    []string{"."},
 			Tags:     filter,
 			Strict:   true,
