@@ -1,0 +1,27 @@
+# The smoke set: the tests every push runs, whatever it changes, one for each package with unit
+# tests. `itos-cc tests smoke check` holds this file complete, live and free of what no longer
+# exists. The shared CI (go-ci.yml) adds the scenarios and tests a change names to it.
+- package: ./internal/engine/counting/domain
+  tests:
+    - name: TestCountCountsLogicalLinesAndUnicodeWhitespaceWords
+      why: the count every other part of the example rests on
+- package: ./internal/engine/counting/port
+  tests:
+    - name: TestFailuresNameTheirPath
+      why: a failure of the Files port names the path it concerns, which every caller reports
+- package: ./internal/engine/counting/port/porttest
+  tests:
+    - name: TestFakeFilesHoldTheFilesContract
+      why: the fake the domain's tests read through behaves as the port's contract says
+- package: ./internal/engine/counting/disk
+  tests:
+    - name: TestFilesReadExistingFile
+      why: the one real adapter reads a file from disk
+- package: ./tools/pinned
+  tests:
+    - name: TestPinnedDownload
+      why: the launcher every gate's scanners and linters run through downloads and checks a tool
+- package: ./tools/bin/nightly-report
+  tests:
+    - name: TestIssueNamesEachRedJobItsFailedStepsAndItsFailingTests
+      why: the nightly's issue names what failed
