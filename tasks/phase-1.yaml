@@ -1688,3 +1688,43 @@
     Prove it with a pull request from a branch into go/cli whose run is green with each job's
     step durations in the summary, then land it through itos push; CI, Itos and Template check
     green on all three heads. #32 stays open until shared-go-ci-v2 lands.
+- id: T-90
+  type: ci
+  title: The shared Go CI runs the smoke set and the named scenarios and tests that itos-cc plans
+  why: >
+    shared-go-ci-v2, first half, built to itos-cc's tests interface v1 (settled 2026-12-03 by
+    itos-cc's manager; its commands tests smoke check, tests plan and tests report). The shared
+    workflow go-ci.yml stops running go test ./... on every push: it installs a pinned itos-cc and
+    runs what tests plan says, scenarios first. Install: input itos_cc_version, default the release
+    that ships tests plan and report, downloaded from github.com/donvargax/itos-cc's release for the
+    runner's system and checked against a sha256 written in the workflow for linux amd64 and arm64,
+    darwin amd64 and arm64 and windows amd64, into RUNNER_TEMP, never into the caller's tree. A plan
+    job: checkout with full history, the setup-go cache rule, itos-cc tests smoke check (its exit 1
+    fails the run), then itos-cc tests plan --json with --smoke from the smoke_file input when
+    given. On pull_request the range is the base SHA to the head, with an --issue file per issue the
+    pull request closes (GraphQL closingIssuesReferences, its body written by gh or curl into
+    RUNNER_TEMP, the token reading issues and pull requests); on push it is before to the SHA. A
+    range git cannot read (a new branch's zeros, a before outside the fetched history) runs --full
+    instead and the summary says why. On schedule and workflow_dispatch it is --full --shards from
+    the full_shards input (default 4). A timings file restored from actions/cache under a key naming
+    the runner and the branch is passed as --timings. The plan's reasons go to the summary, and its
+    jobs become the test matrix. A static job keeps build, vet and gofmt. Each test job runs the
+    job's command with bash -c under GOFLAGS='-json -count=1' (the spec's appended -json reaches
+    only the last go test of a unit job's chained commands), with go_test_env, keeps its exit
+    status, and pipes the events through itos-cc tests report --timings into the step summary
+    (skipped tests with reasons, failures, the slowest); it uploads the events as the artifact
+    go-test-json-<runner>-<job name>. A last job, if always(), merges every job's events into the
+    timings file with tests report --timings and saves it to the cache under a new key, and writes
+    the step durations as today. No script of its own beyond short shell steps; no itos. The
+    template: features/smoke.yaml on stack/go, one Go test per package with unit tests (stack/go has
+    no feature file), and on go/cli one scenario per feature file, each with a why, passing tests
+    smoke check. go/cli's features harness takes a -godog.tags flag with godog's meaning, a
+    comma-separated list of tags any of which selects a scenario, combined with the @wip and
+    leave-out rules, so tests plan's default scenario command runs unchanged; -scenarios, -shard and
+    -timings stay. The README's Calling the shared CI says what the caller's smoke file holds, which
+    inputs exist and that callers grant issues and pull-requests read. Prove it with a pull request
+    into go/cli whose run shows the smoke set and a Scenarios trailer's scenario in the plan and the
+    summary, then one workflow_dispatch run of the full suite in shards, green; CI, Itos and
+    Template check green on all three heads.
+  done_when:
+    - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && test -f features/smoke.yaml && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'

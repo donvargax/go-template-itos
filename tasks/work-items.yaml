@@ -1174,3 +1174,10 @@ items:
       literal verbatim in chosen places (friction reported to itos-template), or by another way that
       shows the real address here and survives the render.
     refs: [https://github.com/donvargax/itos-template/issues/13]
+  - id: T-90
+    title: The shared Go CI runs the smoke set and the named scenarios and tests that itos-cc plans
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task
