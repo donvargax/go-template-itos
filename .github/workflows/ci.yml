@@ -16,8 +16,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Every job calls plain commands and sets the toolchain with the project's own go-toolchain
-# action, and a draft pull request waits for ready_for_review.
+# Every job but the test call runs plain commands and sets the toolchain with the project's own
+# go-toolchain action, and a draft pull request waits for ready_for_review.
 jobs:
   static:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
@@ -58,11 +58,25 @@ jobs:
             tools/bin/pinned gitleaks git --redact --log-opts="$BASE..$HEAD"
           fi
 
+  # The shared Go CI (go-ci.yml): build, vet, gofmt and the tests, then each job's step durations
+  # in the run's summary. A made project calls the template's copy of it at a pinned commit
+  # instead (ci.yml.project). The scenarios run in process by default; the binary driver runs only
+  # where its variable is set (decision 14): here, which every test step inherits, and in the
+  # nightly. RAPID_CHECKS=1: each property of the domain on one random case. The features build the
+  # binary they run, which Go's test cache cannot track, so the shared test step always runs them.
   test:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    uses: ./.github/workflows/go-ci.yml
+    with:
+      go_test_env: |
+        RAPID_CHECKS=1
+        GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1
+
+  # What the shared workflow does not run: the domain's coverage floor, the live scenarios' list
+  # and the mutation proof, with the binary driver on as the test call has it.
+  proof:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    # The scenarios run in process by default; the binary driver runs only where this is set
-    # (decision 14): here, which every step of the job inherits, and in the nightly.
     env:
       GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER: "1"
     steps:
@@ -70,18 +84,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/go-toolchain
-      - name: Tests
-        run: go test ./cmd/... ./internal/...
-        env:
-          RAPID_CHECKS: 1
-      # The release helpers' tests, harvested with them from itos-template: the version a range
-      # bumps to, the module-path refusal, what moved beneath the binary and the notes it writes,
-      # over example repositories. The platform jobs run them too, in go test ./....
-      - run: go test ./tools/bin/release-version ./tools/bin/release-notes
       - run: tools/bin/domain-coverage
-      # The features build the binary they run, which Go's test cache cannot track, so they
-      # always run.
-      - run: go test ./features -count=1
       # The live scenarios and which drivers run them, with no itos.
       - run: tools/bin/scenario-list
       # Mutation runs fresh on each push, over the commits this run judges: from the pull
@@ -137,7 +140,7 @@ jobs:
         if: ${{ runner.os == 'Linux' }}
         run: tools/bin/architecture-check
 
-  # A push to main whose static, test and platform jobs are green cuts a release when its commits
+  # A push to main whose static, test, proof and platform jobs are green cuts a release when its commits
   # since the last tag carry a feat, a fix or a breaking change, or the binary is built from what
   # moved beneath it (release.yml says how). Harvested from itos-template's ci.yml, which calls
   # its release as itos's does. The only job with write access, granted here and to nothing else;
@@ -145,8 +148,8 @@ jobs:
   # so it never runs in the template. The platform jobs skip a push to main, since the pull
   # request that landed it ran them, so a skipped result counts as green.
   release:
-    needs: [static, test, platform]
-    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.static.result == 'success' && needs.test.result == 'success' && (needs.platform.result == 'success' || needs.platform.result == 'skipped') }}
+    needs: [static, test, proof, platform]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.static.result == 'success' && needs.test.result == 'success' && needs.proof.result == 'success' && (needs.platform.result == 'success' || needs.platform.result == 'skipped') }}
     permissions:
       contents: write
       id-token: write

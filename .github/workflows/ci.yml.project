@@ -29,12 +29,17 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/go-toolchain
       - name: gofmt
-        run: "! gofmt -l internal | grep ."
+        run: "! gofmt -l cmd internal features | grep ."
       - run: go build ./...
       - run: go vet ./...
       - run: go mod verify
       - run: go mod tidy -diff
+      # THIRD_PARTY_NOTICES.md holds the notices of the modules the binary links and of Go: a new
+      # dependency fails here until the file is written again.
+      - run: go run ./tools/bin/notices -check
       - run: tools/bin/pinned golangci-lint run ./...
+      # The release's config, kos section included, stays valid while the image is off.
+      - run: tools/bin/pinned goreleaser check
       - run: tools/bin/architecture-check
       - run: tools/bin/pre-commit-check
       - run: go run ./tools/bin/pre-push-check
@@ -55,57 +60,69 @@ jobs:
 
   # The shared Go CI: build, vet, gofmt and the tests, then each job's step durations in the run's
   # summary. It is the template's workflow, called at a pinned commit; to take a newer one, move
-  # the commit and read what changed first. RAPID_CHECKS=1: each property of the domain on one
-  # random case.
+  # the commit and read what changed first. The scenarios run in process by default; the binary
+  # driver runs only where its variable is set (decision 14): here, which every test step
+  # inherits, and in the nightly. RAPID_CHECKS=1: each property of the domain on one random case.
+  # The features build the binary they run, which Go's test cache cannot track, so the shared test
+  # step always runs them.
   test:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
     with:
-      go_test_env: RAPID_CHECKS=1
+      go_test_env: |
+        RAPID_CHECKS=1
+        GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1
 
-  # What the shared workflow does not run: the domain's coverage floor and the mutation proof.
+  # What the shared workflow does not run: the domain's coverage floor, the live scenarios' list
+  # and the mutation proof, with the binary driver on as the test call has it.
   proof:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    env:
+      GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/go-toolchain
       - run: tools/bin/domain-coverage
+      # The live scenarios and which drivers run them, with no itos.
+      - run: tools/bin/scenario-list
       # Mutation runs fresh on each push, over the commits this run judges: from the pull
       # request's base or the push's before, seeded by it. A branch's first push (before is
       # all zeros) runs the packages with no --since, seeded by the head. The run is --report-only:
       # a surviving mutant or a line no test reaches is reported for a later review and does not
       # fail the step; a baseline, preparation, trial or coverage failure still does.
+      # --all-tests, because cmd is reached only through the scenarios.
       - name: Mutation
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [ -z "${BASE//0/}" ]; then
-            tools/bin/pinned itos-cc mutation run --report-only --count 10 --seed "$HEAD" internal
+            tools/bin/pinned itos-cc mutation run --report-only --count 10 --seed "$HEAD" --all-tests cmd internal
           else
-            tools/bin/pinned itos-cc mutation run --report-only --count 10 --since "$BASE" --seed "$BASE" --fail-uncovered=lines internal
+            tools/bin/pinned itos-cc mutation run --report-only --count 10 --since "$BASE" --seed "$BASE" --all-tests --fail-uncovered=lines cmd internal
           fi
 
   # What a push judges on each platform (decision 15): Linux runs every test, the import rules'
-  # fixtures included; macOS and Windows run the tests of internal, with each platform's paths,
+  # fixtures included; macOS and Windows run the tests of cmd and internal and the scenarios, in
+  # process (no binary driver), with each platform's paths,
   # shell and line endings, which is what breaks on Windows first. The rest of each platform's
   # tests wait for the nightly (nightly.yml), a day late and never lost. The repository is public,
   # so the minutes are free. They run on pull requests and on pushes to any branch but main: the
   # template lands by direct push to its branches, and a made project's main push follows a merged
   # pull request that ran them.
   platform:
-    name: Go tests (${{ matrix.os }})
+    name: Tests (${{ matrix.os }})
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name == 'pull_request' || github.ref != 'refs/heads/main') }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, packages: ./... }
-          - { os: macos-latest, packages: ./internal/... }
-          - { os: windows-latest, packages: ./internal/... }
+          - { os: macos-latest, packages: ./cmd/... ./internal/... ./features }
+          - { os: windows-latest, packages: ./cmd/... ./internal/... ./features }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -113,6 +130,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/go-toolchain
+      # The scenarios run in process by default (decision 14): the binary driver waits for the
+      # nightly on macOS and Windows, and Linux's test job runs it (decision 15).
+      # RAPID_CHECKS=1: each property of the domain on one random case.
       - name: Tests
         run: go test ${{ matrix.packages }} -count=1
         env:
@@ -120,3 +140,20 @@ jobs:
       - name: Import boundary self-test
         if: ${{ runner.os == 'Linux' }}
         run: tools/bin/architecture-check
+
+  # A push to main whose static, test, proof and platform jobs are green cuts a release when its commits
+  # since the last tag carry a feat, a fix or a breaking change, or the binary is built from what
+  # moved beneath it (release.yml says how). Harvested from itos-template's ci.yml, which calls
+  # its release as itos's does. The only job with write access, granted here and to nothing else;
+  # a pull request or a Renovate branch never releases. The template's branches are never main,
+  # so it never runs in the template. The platform jobs skip a push to main, since the pull
+  # request that landed it ran them, so a skipped result counts as green.
+  release:
+    needs: [static, test, proof, platform]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.static.result == 'success' && needs.test.result == 'success' && needs.proof.result == 'success' && (needs.platform.result == 'success' || needs.platform.result == 'skipped') }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      packages: write
+    uses: ./.github/workflows/release.yml
