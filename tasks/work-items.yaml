@@ -1180,8 +1180,8 @@ items:
   - id: T-90
     title: The shared Go CI runs the smoke set and the named scenarios and tests that itos-cc plans
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
   - id: T-91
