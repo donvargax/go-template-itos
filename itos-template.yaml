@@ -32,12 +32,13 @@ stacks:
     # the template's own copy at a pinned commit instead: ci.yml.project, which replaces ci.yml.
     # The replacement of go-template-itos would turn that address into the project's own, so the
     # file and the README write it as go-template-@itos@, which no literal matches, and the step
-    # restores the word. The same step opens checks, so actionlint judges the CI a project gets.
+    # restores the word. The same step opens checks, written out again as YAML has no
+    # aliases here, so actionlint judges the CI a project gets.
     setup:
       - [mv, LICENSE.project, LICENSE]
-      - &ci [sh, -c, 'for f in README.md .github/workflows/ci.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml']
+      - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml']
     checks:
-      - *ci
+      - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml']
       - [sh, -c, "! gofmt -l internal | grep ."]
       - [go, build, ./...]
       - [go, vet, ./...]
