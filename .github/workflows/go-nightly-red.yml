@@ -1,0 +1,181 @@
+name: Go nightly red
+
+# The shared Nightly red issue: any repository ends its nightly with one job calling this workflow,
+# pinned to a commit SHA. It reads no itos.yaml, checks out nothing and runs no program of the
+# caller's, only short steps of its own. The caller's job needs every other job of the nightly,
+# runs `if: ${{ !cancelled() }}` and grants `actions: read` and `issues: write`:
+#
+#   red:
+#     needs: [every other job]
+#     if: ${{ !cancelled() }}
+#     permissions: { actions: read, issues: write }
+#     uses: <owner>/<repository>/.github/workflows/go-nightly-red.yml@<commit SHA>
+#
+# What it does: it lists the run's jobs from the jobs API; a job that concluded neither success nor
+# skipped is red. A red night opens the one open issue titled "Nightly red on <branch>" (label
+# nightly-red), or comments on it when one is open; a green night closes it. The body names each
+# red job with the steps that failed in it, then the failing tests that itos-cc tests report finds
+# in the run's artifacts named go-test-json-*, which go-ci.yml keeps for each of its test jobs and
+# a caller's own jobs may keep too. An artifact named go-test-json-<name> holds go test -json
+# files or Cucumber JSON files (a scenario job's); a file of one is named <name>, a file of
+# several <name> (<file>). A findings.txt in any
+# of them lists the fuzz inputs that failed, as tools/bin/nightly-fuzz writes it.
+#
+# github.* is the caller's here. What cannot be read for the tests is said in the body, never a
+# failure of the job: the issue still names the run. The jobs list, which tells red from green,
+# has no such fallback: if the API cannot be read the job fails.
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: The runner label the job runs on. It needs bash, curl, jq and the GitHub CLI.
+        type: string
+        default: ubuntu-latest
+      itos_cc_version:
+        description: >-
+          The itos-cc release that reads the go test events, downloaded from its GitHub release
+          and checked against a sha256 written in this workflow for Linux amd64 and arm64. A
+          version this workflow has no sum for fails the install.
+        type: string
+        default: 0.0.0
+
+permissions: {}
+
+jobs:
+  report:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 15
+    permissions:
+      actions: read # the run's jobs and the go test events the others kept
+      issues: write # the Nightly red issue
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # A night whose jobs died before keeping anything has none, and still reports.
+      - name: Fetch the go test events
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: go-test-json-*
+          path: ${{ runner.temp }}/results
+      # The caller's text reaches a step only through env, never through an expression in run.
+      - name: Install itos-cc
+        env:
+          VERSION: ${{ inputs.itos_cc_version }}
+        run: |
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) platform=linux-amd64 ;;
+            Linux-ARM64) platform=linux-arm64 ;;
+            *) echo "No itos-cc for $RUNNER_OS $RUNNER_ARCH: this workflow runs on Linux." >&2; exit 1 ;;
+          esac
+          case "$VERSION-$platform" in
+            0.0.0-linux-amd64) sum=0000000000000000000000000000000000000000000000000000000000000000 ;;
+            0.0.0-linux-arm64) sum=0000000000000000000000000000000000000000000000000000000000000000 ;;
+            *) echo "No sha256 for itos-cc $VERSION on $platform is written in this workflow." >&2; exit 1 ;;
+          esac
+          asset="itos-cc-$VERSION-$platform.tar.gz"
+          bin="$RUNNER_TEMP/itos-cc"
+          mkdir -p "$bin"
+          curl -fsSL --retry 5 --retry-max-time 45 --connect-timeout 10 --max-time 60 \
+            -o "$RUNNER_TEMP/$asset" "https://github.com/donvargax/itos-cc/releases/download/v$VERSION/$asset"
+          (cd "$RUNNER_TEMP" && echo "$sum  $asset" | sha256sum -c -)
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$bin" itos-cc
+          echo "$bin" >> "$GITHUB_PATH"
+      - name: Open, comment on or close the Nightly red issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # Text in one line of the body: control characters and backticks made plain.
+          clean() { tr -d '\000-\010\013-\037\177' | tr '\n\t`' "  '"; }
+          branch=$(printf '%s' "$BRANCH" | clean)
+          title="Nightly red on $BRANCH"
+          open=$(gh issue list --label nightly-red --state open --limit 200 --json number,title |
+            jq -r --arg title "$title" '[.[] | select(.title == $title)][0].number // empty')
+
+          # One attempt's jobs, a page to an object. This workflow's own job has no conclusion yet.
+          gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" |
+            jq -s '[.[].jobs[] | select(.conclusion != null and .conclusion != "success" and .conclusion != "skipped")]' > "$RUNNER_TEMP/red.json"
+
+          if [ "$(jq length "$RUNNER_TEMP/red.json")" -eq 0 ]; then
+            if [ -z "$open" ]; then
+              echo "Green, and no open issue: $title"
+              exit 0
+            fi
+            gh issue close "$open" --comment "Nightly run $RUN_URL is green."
+            exit 0
+          fi
+
+          # The failing tests: each go test -json or Cucumber file that records a failure, one job each.
+          args=()
+          while IFS= read -r dir; do
+            name=${dir##*/go-test-json-}
+            mapfile -t files < <(find "$dir" -type f -name '*.json' | sort)
+            for file in "${files[@]}"; do
+              grep -Eq '"Action": ?"fail"|"status": ?"failed"' "$file" || continue
+              label=$name
+              if [ "${#files[@]}" -gt 1 ]; then
+                label="$name ($(basename "$file" .json))"
+              fi
+              args+=("$(printf '%s' "$label" | clean)=$file")
+            done
+          done < <(find "$RUNNER_TEMP/results" -mindepth 1 -maxdepth 1 -type d -name 'go-test-json-*' 2>/dev/null | sort)
+
+          body="$RUNNER_TEMP/nightly-red.md"
+          {
+            echo "Nightly run $RUN_URL is red on $branch."
+            echo
+            echo "Red jobs:"
+            # shellcheck disable=SC2016 # $failed is jq's
+            jq -r '
+              def clean: gsub("[[:cntrl:]]"; " ") | gsub("`"; "'"'"'");
+              .[] |
+                "\n### \(.name | clean): \(.conclusion | clean)\n",
+                ([.steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")
+                  | "`\(.name | clean | gsub("^\\s+|\\s+$"; ""))`"] as $failed |
+                  if ($failed | length) > 0 then "Failed steps: \($failed | join(", ")).\n"
+                  else "No step of it failed: it was cancelled, timed out or its runner stopped.\n" end)
+            ' "$RUNNER_TEMP/red.json"
+            if [ "${#args[@]}" -eq 0 ]; then
+              echo "No go test result records a failing test: the failure is in a step's own output."
+            elif tests=$(itos-cc tests report --nightly-red "${args[@]}" 2>"$RUNNER_TEMP/report.err"); then
+              echo "Failing tests:"
+              echo
+              printf '%s\n' "$tests"
+            else
+              echo "The failing tests could not be read: see the run's log."
+              echo
+              echo '```'
+              head -n 1 "$RUNNER_TEMP/report.err" | tr -d '\000-\010\013-\037\177' | sed 's/```/'"'''"'/g'
+              echo '```'
+            fi
+            mapfile -t inputs < <(find "$RUNNER_TEMP/results" -type f -name findings.txt -exec cat {} + 2>/dev/null |
+              sed -n 's/^fuzz input: //p' | tr -d '\000-\010\013-\037\177' | tr '`' "'" | sort -u)
+            if [ "${#inputs[@]}" -gt 0 ]; then
+              echo
+              echo "### Failing fuzz inputs"
+              echo
+              # shellcheck disable=SC2016 # the backticks are markdown
+              printf -- '- `%s`\n' "${inputs[@]}"
+              echo
+              echo "The job's log prints each input's bytes. To keep one as a regression, commit that file at that path: go test replays it in every run."
+            fi
+          } > "$body"
+          # GitHub's body limit is 65536 bytes.
+          if [ "$(wc -c < "$body")" -gt 60000 ]; then
+            { head -c 60000 "$body" | iconv -c -f UTF-8 -t UTF-8; printf '\n\n... cut: see the run'"'"'s log.\n'; } > "$body.cut"
+            mv "$body.cut" "$body"
+          fi
+          cat "$body"
+          if [ -n "$open" ]; then
+            echo "Commenting on issue #$open"
+            gh issue comment "$open" --body-file "$body"
+          else
+            gh label create nightly-red --description "A nightly run is red" --color B60205 2>/dev/null || true
+            gh issue create --title "$title" --label nightly-red --body-file "$body"
+          fi
