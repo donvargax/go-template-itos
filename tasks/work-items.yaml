@@ -1123,3 +1123,10 @@ items:
     status: doing
     depends_on: []
     kind: task
+  - id: T-89
+    title: "A shared Go CI workflow: smoke and named tests per push, the full suite nightly"
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task
