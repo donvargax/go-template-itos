@@ -139,7 +139,8 @@ manifest's checks run the same step first, so actionlint judges the CI a project
 scenarios in `features/` and their godog runner, and the release workflow and its tools. The
 manifest's `cli` checks are the commands this branch's `ci.yml` runs: the scenarios through the
 binary, with the variable that opts into it, and the architecture check included, but not the
-release helpers' tests. `itos-template check` runs them after the root's
+release helpers' tests. Its `test` call passes that variable in `go_test_env`; `proof` keeps the
+coverage, the release helpers' tests and the mutation run. `itos-template check` runs them after the root's
 gitleaks scan on each supported render, which is evidence about the template, not about a made
 project's own CI. `README.md`, `AGENTS.md` and the shipped guides here describe the project a
 `go + cli` render makes. The release job runs only on a push to main, which no template branch

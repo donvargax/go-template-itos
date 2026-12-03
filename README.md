@@ -95,6 +95,9 @@ The caller keeps concurrency and `actions: read`, which the summary needs. Its i
 volume and its post step spends minutes saving. `smoke_file` is declared for the test selection
 that is still to come and is not read yet.
 
+This project's own call also sets `GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1` in `go_test_env`, so
+the scenarios run against the built binary as well as in process.
+
 ## Hooks
 
 A clone runs the hooks it declares in its own `.git/config`, so a fresh clone has none until it
