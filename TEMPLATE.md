@@ -116,10 +116,22 @@ render makes, with the manifest's literals written as the code has them.
 
 A render carries none of the template's itos data and needs no itos (decision 10): its
 `ci.yml` calls plain commands, `.github/workflows/itos.yml` and `itos.yaml` stay here, and its
-setup is the license move alone. Each job sets the toolchain with `.github/actions/go-toolchain`,
+setup is the license move and the CI move below. Each job but the test call sets the toolchain with `.github/actions/go-toolchain`,
 harvested from itos, so `tools/bin/govulncheck` and CI judge the standard library `go.mod` names.
 The platform jobs run on pull requests and on pushes to any branch but main, so they run on the
 template's own direct pushes and, in a made project, on the pull request before its main push.
+
+The `test` job is a call to `.github/workflows/go-ci.yml`, the shared Go workflow any repository
+calls pinned to a SHA (the README's Calling the shared CI): build, vet, gofmt, `go test ./...` and
+each job's step durations in the run's summary. The test selection is not in it; a later item
+(shared-go-ci-v2) wires itos-cc's commands in. `proof` keeps what it does not run, the domain
+coverage and the mutation run. `go-ci.yml` is `template_only`, so a render has no copy: its
+`ci.yml` is `ci.yml.project`, the same file with the call at the template's address and a pinned
+commit, which setup moves over `ci.yml`. Replacing the project name would rewrite that address, so
+the file and the README write it as `go-template-@itos@` and setup restores the word; the
+manifest's checks run the same step first, so actionlint judges the CI a project gets. Keep
+`ci.yml` and `ci.yml.project` equal but for the call. To move the pin, merge the new commit of
+`go-ci.yml` first, then change the SHA in `ci.yml.project` and the README.
 
 ## The CLI feature
 

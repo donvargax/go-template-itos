@@ -62,6 +62,39 @@ Its other gates are formatting, vet, golangci-lint, the architecture check,
 govulncheck, domain coverage of at least 80 percent and a fresh, report-only mutation run over the pushed
 commits (survivors are reported, never fail the push); [docs/go.md](docs/go.md) describes each. `.github/workflows/ci.yml` runs them.
 
+## Calling the shared CI
+
+The `test` job in `.github/workflows/ci.yml` is one call to a reusable workflow, `go-ci.yml`, that
+the template keeps: it builds, vets, checks gofmt and runs `go test ./...`, then writes each
+job's step durations into the run's summary. Any repository calls it from its own `ci.yml`,
+pinned to a commit SHA so that a newer version reaches it only when its own commit moves it.
+itos-container is the next to call it.
+
+```yaml
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  test:
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
+    with:
+      go_test_env: RAPID_CHECKS=1
+```
+
+The caller keeps concurrency and `actions: read`, which the summary needs. Its inputs are
+`runner` (default `ubuntu-latest`), `node_cache_path`, `smoke_file` and `go_test_env`, one
+`KEY=VALUE` to a line for the test step. When a self-hosted runner's `GOMODCACHE` lies under
+`node_cache_path`, setup-go's own cache is off, because its restore fails over a persistent
+volume and its post step spends minutes saving. `smoke_file` is declared for the test selection
+that is still to come and is not read yet.
+
 ## Hooks
 
 A clone runs the hooks it declares in its own `.git/config`, so a fresh clone has none until it

@@ -1984,3 +1984,41 @@
     step passes.
   done_when:
     - run: sh -c '! grep -h -E "itos-cc,? mutation,? run" .github/workflows/*.yml itos-template.yaml 2>/dev/null | grep -v -- "--report-only" | grep -q . && { test ! -f tools/bin/pinned || grep -A2 "^itos-cc)" tools/bin/pinned | grep -q "version=0.52.1"; }'
+- id: T-89
+  type: ci
+  title: A shared Go CI workflow any repository calls, its shell before the test selection
+  why: >
+    go-template-itos#32 and the person's calls of 2026-12-03: a project's CI comes from the
+    template through one shared, versioned workflow, so no project grows a slow, hand-made CI
+    again; the test selection is not in the workflow but in itos-cc, a command group of its own
+    (itos-cc tests plan FROM TO, tests smoke check, tests report), which the workflow will
+    install pinned and call. This task builds the workflow's shell, everything that needs none
+    of those commands; the idea shared-go-ci-v2 wires them in once itos-cc releases them. Build
+    on stack/go a reusable workflow, .github/workflows/go-ci.yml (on: workflow_call), that any
+    repository calls pinned to a SHA, with no script of its own beyond short shell steps, no
+    tools/bin program and no itos: it reads no itos.yaml and calls no itos command. Inputs, so a
+    caller's ci.yml is about ten lines: runner (default ubuntu-latest), node_cache_path,
+    smoke_file (declared now for the itos-cc steps; unused until then), go_test_env (KEY=VALUE
+    lines for the test steps, a binary driver's variable among them). What it does: (1) every
+    job: setup-go's cache is false when GOMODCACHE lies under node_cache_path, true otherwise,
+    decided in a step whose output the cache input reads. (2) push and pull_request: build, vet
+    and gofmt, then the tests as the calling branch's test job runs them today (go test ./...,
+    with go_test_env).
+    (3) a last job, if always(), with actions: read, writes each job's step durations from the
+    jobs API into the run's summary, read with gh api or curl and jq as the runner image has
+    them. Event text reaches a step only through env, never through an expression in run.
+    Concurrency stays in the caller (one group per ref, cancel-in-progress only for
+    pull_request), and the README example carries it. The template's own stack/go and go/cli
+    ci.yml call it with uses: ./.github/workflows/go-ci.yml in place of their test job, keeping
+    their other jobs, go/cli passing its binary driver's variable in go_test_env. go-ci.yml is
+    template_only, so no render carries a copy; a render's ci.yml calls the template's workflow
+    at a pinned SHA instead, shipped as a .project file a setup step moves, as LICENSE.project
+    is, surviving the literal replacement. main's LICENSE-EXCEPTION gets one sentence: calling
+    the template's shared workflows and actions from any repository is allowed under any
+    license. The README gets a section Calling the shared CI, with a ten-line caller example
+    pinned to a SHA, and names itos-container as a later caller. No guard or refusing check.
+    Prove it with a pull request from a branch into go/cli whose run is green with each job's
+    step durations in the summary, then land it through itos push; CI, Itos and Template check
+    green on all three heads. #32 stays open until shared-go-ci-v2 lands.
+  done_when:
+    - run: sh -c 'grep -q "shared workflows" LICENSE-EXCEPTION && { test ! -f go.mod || { test -f .github/workflows/go-ci.yml && grep -q "go-ci.yml" .github/workflows/ci.yml && grep -q "Calling the shared CI" README.md ; }; }'
