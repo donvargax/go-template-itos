@@ -40,6 +40,8 @@ test command. Add an entry for each slice or domain; say where to look, not what
 
 ## Nightly
 
-- Start: `.github/workflows/nightly.yml` and the `tools/bin/nightly-*` and `e2e-coverage` it
-  runs; `nightly-report` writes the issue. Fuzz targets are `Fuzz*` tests.
-- Test: `go test ./tools/bin/nightly-report/`; the rest runs in the nightly.
+- Start: `.github/workflows/nightly.yml`, which calls `go-ci.yml` for each platform, runs
+  `tools/bin/nightly-fuzz`, `tools/bin/nightly-properties` and `tools/bin/e2e-coverage`, and ends
+  with a call of `go-nightly-red.yml`, the Nightly red issue from the jobs API and the
+  `go-test-json-*` artifacts. Fuzz targets are `Fuzz*` tests.
+- Test: `go tool actionlint`; the rest runs in the nightly.

@@ -1,0 +1,150 @@
+name: Nightly
+
+# What a push's CI leaves out (decision 15): every test on Linux, macOS and Windows, then the
+# exploring that takes too long for a push, on Linux: the race detector, the fuzz targets for a
+# bounded time, the property tests under a seed drawn for the night, a floor of coverage for the
+# packages outside the domain, and a mutation run over the whole of cmd and internal. Nothing waits
+# on it. It runs once a day from the default branch and by hand (workflow_dispatch); a template
+# whose default branch has no code starts its stack branches' nightlies from there
+# (nightly-dispatch.yml, which only the template keeps).
+#
+# Every step runs, whatever an earlier one said, so one night shows every failure. When every job
+# is done the last one calls the shared go-nightly-red.yml, which keeps one issue, "Nightly red on
+# <branch>": the first red night opens it, each red night after comments on it, naming each red
+# job, its failed steps and its failing tests from the go test -json files the jobs kept, and a
+# green night closes it. A push's CI opens nothing.
+on:
+  schedule:
+    - cron: "44 11 * * *" # 11:44 UTC every day
+  workflow_dispatch:
+
+# What the calls of go-ci.yml need; the last job asks for what it needs itself.
+permissions:
+  contents: read
+  actions: read
+
+# A group of its own: the nightly never cancels a push's run, nor is cancelled by one. A second
+# nightly of a branch waits for the first.
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Every test on each platform, as a person on it meets them: the paths, shell and line endings
+  # of each, which a push's macOS and Windows jobs run only in part. Each is a call of the shared
+  # go-ci.yml, which on a schedule or by hand runs the whole suite in shards and keeps each job's
+  # go test -json events and Cucumber files for the report. RAPID_CHECKS=1 as a push's tests run:
+  # the property tests explore in the explore job. The binary driver runs the scenarios through
+  # the built binary, its real process and its signals, which a push's macOS and Windows jobs
+  # leave out (decision 15); the plan's shards spread Windows's slow process starts.
+  linux:
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
+    with:
+      runner: ubuntu-latest
+      go_test_env: |
+        RAPID_CHECKS=1
+        GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1
+  macos:
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
+    with:
+      runner: macos-latest
+      go_test_env: |
+        RAPID_CHECKS=1
+        GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1
+  windows:
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
+    with:
+      runner: windows-latest
+      go_test_env: |
+        RAPID_CHECKS=1
+        GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1
+
+  # The fixtures that prove the import rules still refuse what they should, which a push runs on
+  # Linux alone: they check paths and diagnostics that differ by platform.
+  boundary:
+    name: boundary (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash # Git for Windows' bash on windows, with pipefail
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/go-toolchain
+      - name: Import boundary self-test
+        run: tools/bin/architecture-check
+
+  # What explores, on Linux, each step after whatever the others said: a failing step does not
+  # hide the next, and the report job names every red one.
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    # The binary driver, which the coverage floor and the mutation run need to reach cmd.
+    env:
+      GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER: "1"
+    defaults:
+      run:
+        shell: bash # with pipefail: a failing go test is a failing step, not the report's status
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/go-toolchain
+      # The folder the nightly red job reads: go test's events, and the fuzz inputs that failed.
+      - name: Make the results folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/explore"
+          # itos-cc's runs build with Go offline, so the modules are fetched first.
+          go mod download
+      - name: Race detector
+        if: ${{ !cancelled() }}
+        run: go test -race -json -count=1 ./cmd/... ./internal/... | tee "$RUNNER_TEMP/explore/race.json" | tools/bin/pinned itos-cc tests report
+      # Each target for a minute (tools/bin/nightly-fuzz). A failing input is printed with its
+      # bytes and how to commit it, and named in the issue.
+      - name: Fuzz targets
+        if: ${{ !cancelled() }}
+        env:
+          NIGHTLY_FINDINGS: ${{ runner.temp }}/explore/findings.txt
+        run: tools/bin/nightly-fuzz 60s
+      # The seed is drawn and printed (tools/bin/nightly-properties); to reproduce a failure, run
+      # that package's tests with RAPID_SEED set to it.
+      - name: Property tests
+        if: ${{ !cancelled() }}
+        run: tools/bin/nightly-properties -json | tee "$RUNNER_TEMP/explore/properties.json" | tools/bin/pinned itos-cc tests report
+      # Each package outside the domain keeps 80% of its statements covered by the unit tests
+      # and the scenarios, through the binary, together. A package under it is given a
+      # test, never a lower floor. Before the mutation run, so that run's own failure cannot keep it
+      # from running.
+      - name: Coverage floor
+        if: ${{ !cancelled() }}
+        run: tools/bin/e2e-coverage
+      # The whole of cmd and internal, with no cache and no count: every site is judged, with
+      # every test and the binary driver on, since cmd is reached only through the scenarios. The
+      # run is --report-only: a survivor or an uncovered line is reported for a later review and
+      # does not fail the step; a baseline, preparation, trial or coverage failure still does.
+      - name: Mutation
+        if: ${{ !cancelled() }}
+        run: tools/bin/pinned itos-cc mutation run --report-only --all-tests cmd internal
+      - name: Keep the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-test-json-explore
+          path: ${{ runner.temp }}/explore
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # The Nightly red issue, from one job once the others are done, so two red jobs never race to
+  # open two issues (go-nightly-red.yml, the shared workflow). It reads the go test -json files
+  # the jobs kept under go-test-json-. A cancelled run reports nothing.
+  red:
+    needs: [linux, macos, windows, boundary, explore]
+    if: ${{ !cancelled() }}
+    permissions:
+      actions: read # the run's jobs and the events the others kept
+      issues: write # the Nightly red issue
+    uses: donvargax/go-template-@itos@/.github/workflows/go-nightly-red.yml@0000000000000000000000000000000000000000

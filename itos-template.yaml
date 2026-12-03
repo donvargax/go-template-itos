@@ -30,15 +30,17 @@ stacks:
     # The second step makes the project's CI. The template's ci.yml calls the shared Go workflow
     # beside it (go-ci.yml, template_only below), which no render carries, so a made project calls
     # the template's own copy at a pinned commit instead: ci.yml.project, which replaces ci.yml.
+    # The nightly does the same, calling go-ci.yml and go-nightly-red.yml: nightly.yml.project
+    # replaces nightly.yml.
     # The replacement of go-template-itos would turn that address into the project's own, so the
     # file and the README write it as go-template-@itos@, which no literal matches, and the step
     # restores the word. The same step opens checks, written out again as YAML has no
     # aliases here, so actionlint judges the CI a project gets.
     setup:
       - [mv, LICENSE.project, LICENSE]
-      - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml']
+      - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project .github/workflows/nightly.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml && mv .github/workflows/nightly.yml.project .github/workflows/nightly.yml']
     checks:
-      - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml']
+      - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project .github/workflows/nightly.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml && mv .github/workflows/nightly.yml.project .github/workflows/nightly.yml']
       - [sh, -c, "! gofmt -l internal | grep ."]
       - [go, build, ./...]
       - [go, vet, ./...]
@@ -103,6 +105,10 @@ template_only:
   # template's copy at a pinned commit instead (ci.yml.project, the go stack's setup), so no
   # render carries this file.
   - .github/workflows/go-ci.yml
+  # The shared Nightly red issue, which the template's nightly.yml calls from here. A made
+  # project's nightly calls the template's copy at a pinned commit (nightly.yml.project), so no
+  # render carries this file either.
+  - .github/workflows/go-nightly-red.yml
   # Re-proves this template's renders; a made project has no renders to prove.
   - .github/workflows/template-check.yml
   # The template's own itos checks (commit shape, footers, ledger): a made project needs no
