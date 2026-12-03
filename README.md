@@ -58,6 +58,42 @@ The caller keeps concurrency and `actions: read`, which the summary needs. Its i
 volume and its post step spends minutes saving. `smoke_file` is declared for the test selection
 that is still to come and is not read yet.
 
+## Calling the shared nightly
+
+The nightly is two more calls. Each platform's tests are a call of `go-ci.yml`, which on a
+schedule or by hand runs the whole suite in shards, and the nightly ends with one job calling
+`go-nightly-red.yml`, which keeps the issue "Nightly red on <branch>" under the label
+`nightly-red`: a red night opens it or comments on it, naming each red job, the steps that failed
+and the failing tests, and a green night closes it. Both are pinned to a commit SHA.
+
+```yaml
+on:
+  schedule:
+    - cron: "44 11 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  linux:
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
+    with:
+      runner: ubuntu-latest
+  red:
+    needs: [linux]
+    if: ${{ !cancelled() }}
+    permissions:
+      actions: read
+      issues: write
+    uses: donvargax/go-template-@itos@/.github/workflows/go-nightly-red.yml@0000000000000000000000000000000000000000
+```
+
+The last job needs every other job, so it runs once they are all done, and grants `actions: read`
+and `issues: write`. It reads the run's jobs from the API, and the `go-test-json-*` artifacts for
+the tests: `go-ci.yml` keeps one for each test job, and a job of the caller's own that keeps its
+`go test -json` under that name is read too. Its inputs are `runner` (default `ubuntu-latest`,
+and it needs `bash`, `curl`, `jq` and the GitHub CLI) and `itos_cc_version`.
+
 ## Hooks
 
 A clone runs the hooks it declares in its own `.git/config`, so a fresh clone has none until it

@@ -133,6 +133,13 @@ manifest's checks run the same step first, so actionlint judges the CI a project
 `ci.yml` and `ci.yml.project` equal but for the call. To move the pin, merge the new commit of
 `go-ci.yml` first, then change the SHA in `ci.yml.project` and the README.
 
+The nightly is built the same way: `nightly.yml` calls `go-ci.yml` for each platform and ends with
+a call of `go-nightly-red.yml`, the Nightly red issue (also `template_only`), and
+`nightly.yml.project` is the same file with both calls at the template's address and pinned
+commits, which setup moves over `nightly.yml`. Keep the two equal but for the calls. The pin of
+`go-nightly-red.yml` names a commit that holds it, so it is set after that commit exists; move it
+the way `ci.yml.project`'s moves.
+
 ## Architecture of the root
 
 The root carries project policy and shared documentation. It has no executable or Go module.

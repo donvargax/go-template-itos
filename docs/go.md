@@ -95,8 +95,9 @@ platform's paths, shell and line endings.
 
 `.github/workflows/nightly.yml` runs once a day and by hand. Nothing waits on it.
 
-- `platform`: every test and the architecture check's fixtures on Linux, macOS and Windows, each
-  `go test -json` kept for the report.
+- `linux`, `macos` and `windows`: each a call of the shared `go-ci.yml`, which runs every test in
+  shards and keeps each job's events for the report; `boundary` runs the architecture check's
+  fixtures on the three.
 - `explore`, on Linux, every step run whatever an earlier one said: the race detector;
   `tools/bin/nightly-fuzz`, each `Fuzz` target for a minute; `tools/bin/nightly-properties`, the
   packages whose tests import rapid at a thousand checks under a seed drawn and printed;
@@ -104,10 +105,10 @@ platform's paths, shell and line endings.
   support to 80% of its statements, the domain read from `architecture-check --domains`; and
   `itos-cc mutation run --report-only internal`, the whole tree, which reports survivors and
   uncovered lines for a later review and fails on nothing else.
-- `report` keeps one open issue per branch, "Nightly red on <branch>", under the label
-  `nightly-red`: the first red night opens it, each red night after comments on it, naming each
-  red job, its failed steps and its failing tests from `go test -json`
-  (`tools/bin/nightly-report`), and a green night closes it.
+- `red` calls the shared `go-nightly-red.yml`, which keeps one open issue per branch, "Nightly red
+  on <branch>", under the label `nightly-red`: the first red night opens it, each red night after
+  comments on it, naming each red job, its failed steps and its failing tests from the
+  `go-test-json-*` artifacts (`itos-cc tests report --nightly-red`), and a green night closes it.
 
 A failure the nightly finds is fixed by a regression test, or by committing the fuzz input or the
 property's fail file it printed, which every push then replays. `FuzzCount` in the counting
