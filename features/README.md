@@ -68,6 +68,8 @@ go test ./cmd/go-template-itos -count=1 -run '^TestScenarios$'   # in process, e
 export GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1                  # for the binary driver below
 go test ./features -count=1                          # every live scenario, through the binary
 go test ./features -count=1 -scenarios='^@ID-CLI-'   # the live scenarios with a matching tag
+go test ./features -count=1 -godog.tags=@ID-CLI-07,@ID-CLI-01   # the live scenarios with any of the tags
+go test ./features -count=1 -godog.tags=@ID-CLI-07 -godog.format=cucumber:report.json   # also write godog's Cucumber JSON
 go test ./features -count=1 -shard=1/3               # the first of three shares of them
 go test ./features -count=1 -timings=timings.txt     # where the run spent its time
 GOCOVERDIR=$d go test ./features -count=1            # built with -cover, its coverage in $d
@@ -81,6 +83,14 @@ prints each live scenario's ID, file and drivers (`both`, or `binary`).
 `-scenarios` takes a regular expression over each tag, `@` included. It exists because godog's
 own tag filter takes exact tags joined by commas. One that matches no tag fails the run, so a selection never passes by
 running nothing. Each scenario is a subtest of `TestFeatures`, named after the scenario.
+
+`-godog.tags` and `-godog.format` are godog's flags of those names, and only those two, so that
+`itos-cc tests plan`'s default scenario command, `go test ./features -godog.tags={tags}
+-godog.format=cucumber:{report}`, runs unchanged. `-godog.tags` takes tags joined by commas, any of
+which selects a scenario; `@wip` and, in process, `@binary-only` scenarios still never run, and a
+tag no feature has fails the run. Give it or `-scenarios`, not both. `-godog.format` adds a
+formatter (`name:file`) beside the pretty output, and a relative file is the module root's, since
+`go test` runs in the package's folder.
 
 ## Tags
 
