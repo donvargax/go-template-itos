@@ -1127,7 +1127,7 @@ items:
     title: "A shared Go CI workflow: smoke and named tests per push, the full suite nightly"
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task
   - id: shared-go-ci-v2

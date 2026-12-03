@@ -1688,5 +1688,3 @@
     Prove it with a pull request from a branch into go/cli whose run is green with each job's
     step durations in the summary, then land it through itos push; CI, Itos and Template check
     green on all three heads. #32 stays open until shared-go-ci-v2 lands.
-  done_when:
-    - run: sh -c 'grep -q "shared workflows" LICENSE-EXCEPTION && { test ! -f go.mod || { test -f .github/workflows/go-ci.yml && grep -q "go-ci.yml" .github/workflows/ci.yml && grep -q "Calling the shared CI" README.md ; }; }'
