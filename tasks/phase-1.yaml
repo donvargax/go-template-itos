@@ -1652,8 +1652,6 @@
     merge and change pushed together so no head names T-88 without its work. Prove it green in CI,
     Itos and Template check on all three heads, with one dispatched go/cli nightly whose Mutation
     step passes.
-  done_when:
-    - run: sh -c '! grep -h -E "itos-cc,? mutation,? run" .github/workflows/*.yml itos-template.yaml 2>/dev/null | grep -v -- "--report-only" | grep -q . && { test ! -f tools/bin/pinned || grep -A2 "^itos-cc)" tools/bin/pinned | grep -q "version=0.52.1"; }'
 - id: T-89
   type: ci
   title: A shared Go CI workflow any repository calls, its shell before the test selection

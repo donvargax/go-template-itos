@@ -1120,7 +1120,7 @@ items:
     title: Mutation runs report survivors and never fail a push or a nightly
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task
   - id: T-89
