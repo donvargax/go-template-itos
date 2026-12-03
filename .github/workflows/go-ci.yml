@@ -1,0 +1,121 @@
+name: Go CI
+
+# The shared Go CI: any repository calls it from its own ci.yml, pinned to a commit SHA. It reads
+# no itos.yaml and runs no itos command or program of the caller's, only short steps of its own.
+# What a call does: build, vet, gofmt and go test over the whole module, then a last job that
+# writes each job's step durations into the run's summary, so slow setup shows before anyone
+# tunes the tests.
+#
+# github.* is the caller's here, and a concurrency group of this file's own equal to the caller's
+# deadlocks the call, so concurrency stays in the caller. So does the draft check: the caller's
+# `if` on the calling job.
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: The runner label the jobs run on.
+        type: string
+        default: ubuntu-latest
+      node_cache_path:
+        description: >-
+          Where a self-hosted runner keeps its persistent Go caches. When GOMODCACHE lies under it,
+          setup-go's own cache is off, since restoring over a persistent volume fails with
+          "File exists" and its post step spends minutes saving. Empty on a hosted runner.
+        type: string
+        default: ""
+      smoke_file:
+        description: The list of one fast test per package. Not read yet.
+        type: string
+        default: ""
+      go_test_env:
+        description: KEY=VALUE lines set for the test step, one variable to a line.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ${{ inputs.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The caller's text reaches a step only through env, never through an expression in run.
+      - name: Decide setup-go's cache
+        id: cache
+        env:
+          NODE_CACHE_PATH: ${{ inputs.node_cache_path }}
+        run: |
+          mod=$(go env GOMODCACHE 2>/dev/null || true)
+          mod=${mod:-${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}}
+          node=${NODE_CACHE_PATH%/}
+          enabled=true
+          if [ -n "$node" ] && { [ "$mod" = "$node" ] || [ "${mod#"$node"/}" != "$mod" ]; }; then
+            enabled=false
+          fi
+          echo "GOMODCACHE $mod, node cache '${NODE_CACHE_PATH}': setup-go cache $enabled"
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: ${{ steps.cache.outputs.enabled }}
+      - run: go build ./...
+      - run: go vet ./...
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt would change:" >&2
+            echo "$unformatted" >&2
+            exit 1
+          fi
+      - name: Tests
+        env:
+          GO_TEST_ENV: ${{ inputs.go_test_env }}
+        run: |
+          vars=()
+          while IFS= read -r line || [ -n "$line" ]; do
+            line=${line%$'\r'}
+            if [ -n "$line" ]; then
+              vars+=("$line")
+            fi
+          done <<< "$GO_TEST_ENV"
+          env "${vars[@]}" go test ./... -count=1
+
+  timings:
+    needs: [go]
+    if: ${{ always() }}
+    runs-on: ${{ inputs.runner }}
+    permissions:
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Step durations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
+            > "$RUNNER_TEMP/jobs.json"
+          jq -r '
+            def secs: if .started_at and .completed_at
+              then ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601) | tostring + "s")
+              else "-" end;
+            def cell: gsub("\\|"; "\\|");
+            "## Step durations",
+            (.jobs[] |
+              "",
+              "### \(.name | cell): \(.conclusion // .status), \(secs)",
+              "",
+              "| Step | Result | Time |",
+              "| --- | --- | --- |",
+              (.steps[] | "| \(.name | cell) | \(.conclusion // .status) | \(secs) |"))
+          ' "$RUNNER_TEMP/jobs.json" | tee -a "$GITHUB_STEP_SUMMARY"
