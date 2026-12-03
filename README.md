@@ -28,10 +28,19 @@ commits (survivors are reported, never fail the push); [docs/go.md](docs/go.md) 
 ## Calling the shared CI
 
 The `test` job in `.github/workflows/ci.yml` is one call to a reusable workflow, `go-ci.yml`, that
-the template keeps: it builds, vets, checks gofmt and runs `go test ./...`, then writes each
-job's step durations into the run's summary. Any repository calls it from its own `ci.yml`,
-pinned to a commit SHA so that a newer version reaches it only when its own commit moves it.
-itos-container is the next to call it.
+the template keeps. It builds, vets and checks gofmt, then runs the tests `itos-cc tests plan`
+selects and reports each job through `itos-cc tests report`: the log, the skipped tests with their
+reasons, the failures and the slowest tests in the run's summary. Any repository calls it from its
+own `ci.yml`, pinned to a commit SHA so that a newer version reaches it only when its own commit
+moves it. itos-container is the next to call it.
+
+What runs is the project's smoke set plus what a change names. A push or pull request runs the
+smoke set and the scenarios and tests named by a trailer of its commits (`Scenarios: ID-CART-01`,
+or `Test:` with a package and a test name) and by the Done when section of each issue its pull
+request closes. A schedule, a manual run, a branch's first push and a range git cannot read run
+the full suite, in `full_shards` jobs balanced by the timings the last run kept in the cache. The
+plan and why it is what it is are in the run's summary. A job's go test events (or its Cucumber
+report) stay as the artifact `go-test-json-<runner>-<job name>`.
 
 ```yaml
 on:
@@ -41,6 +50,8 @@ on:
 permissions:
   contents: read
   actions: read
+  issues: read
+  pull-requests: read
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -51,12 +62,23 @@ jobs:
       go_test_env: RAPID_CHECKS=1
 ```
 
-The caller keeps concurrency and `actions: read`, which the summary needs. Its inputs are
-`runner` (default `ubuntu-latest`), `node_cache_path`, `smoke_file` and `go_test_env`, one
-`KEY=VALUE` to a line for the test step. When a self-hosted runner's `GOMODCACHE` lies under
-`node_cache_path`, setup-go's own cache is off, because its restore fails over a persistent
-volume and its post step spends minutes saving. `smoke_file` is declared for the test selection
-that is still to come and is not read yet.
+The caller keeps concurrency and grants `contents`, `actions`, `issues` and `pull-requests` read:
+`actions` for the step durations, the other two so the plan can read the issues a pull request
+closes. A called workflow cannot hold more than its caller grants.
+
+The caller's smoke file, `features/smoke.yaml` (or the path in `smoke_file`), is a list that
+`itos-cc tests smoke check` holds complete. It has one live scenario of each feature file and one
+test of each package with unit tests, each with a `why`; a project with no feature file lists only
+packages. The run stops when the file lacks one of them, names a test that is gone or lists a `@wip`
+scenario.
+
+Its inputs are `runner` (default `ubuntu-latest`), `node_cache_path`, `smoke_file`, `go_test_env`,
+`itos_cc_version` and `full_shards` (default 4). `go_test_env` is one `KEY=VALUE` to a line for the
+test step. `itos_cc_version` is the itos-cc release the workflow installs, into the runner's temp
+directory and only when its archive matches the sha256 written in `go-ci.yml`; a version with no
+sums there does not install. When a self-hosted runner's `GOMODCACHE` lies under `node_cache_path`,
+setup-go's own cache is off, because its restore fails over a persistent volume and its post step
+spends minutes saving.
 
 ## Hooks
 

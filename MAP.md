@@ -36,3 +36,11 @@ or domain is added; keep each to a few lines and say where to look, not what the
   `FuzzCount` in `internal/engine/counting/domain`.
 - Test: `go test ./tools/bin/nightly-report/`; the scripts and the workflow run only in the
   nightly (`gh workflow run nightly.yml --ref <branch>`).
+
+## Test selection
+
+- Start: `.github/workflows/go-ci.yml`, which installs a pinned `itos-cc` and runs what
+  `itos-cc tests plan` selects, and `features/smoke.yaml`, the smoke set that
+  `itos-cc tests smoke check` holds complete: one test of each package with unit tests.
+- Test: the workflow runs only in CI; `go tool actionlint` judges it. A change names more tests
+  with a `Test: <package> <TestName>` commit trailer.
