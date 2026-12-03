@@ -1658,42 +1658,60 @@
   type: ci
   title: "A shared Go CI workflow: smoke and named tests per push, the full suite nightly"
   why: >
-    go-template-itos#32 and the person's call of 2026-12-03: a project's CI comes from the template
-    through one shared, versioned workflow, so no project grows a slow, hand-made CI or its own
-    planner script again. Build on stack/go a reusable workflow, .github/workflows/go-ci.yml (on:
-    workflow_call), that any repository calls pinned to a SHA, with its logic in one Go program in
-    its own standard-library-only module, .github/go-ci/ (subcommands plan, check-smoke, report and
-    timings, unit tested). Each job checks the program out with repository job.workflow_repository
-    at ref job.workflow_sha, the commit the caller pinned, so the logic lives once and is never
-    copied into a caller; it is not a tools/bin program. Inputs, so a caller's ci.yml is about ten
-    lines: runner (default ubuntu-latest), node_cache_path, smoke_file (default .github/smoke.txt),
-    go_test_env (KEY=VALUE lines for the test steps), full_shards (default 4). What version one
-    does: (1) every job: setup-go's cache is false when GOMODCACHE lies under node_cache_path, true
-    otherwise. (2) push and pull_request: build, vet and gofmt; a static step (check-smoke) failing
-    when a package with tests has no smoke entry or an entry names a test go test -list does not
-    show; then the smoke set (one fast test per package, each with a why) plus the tests the change
-    names: commit trailers Test: <package> <TestName> over the range, and the go test commands in
-    the Done when section of each issue the pull request closes. The planner keeps only a package
-    pattern and -run; a line that mentions go test but cannot be read that way runs the full suite
-    and the job summary says why, as does a range with no readable base. Event text reaches the
-    program only through env, never through an expression in run. (3) schedule and
-    workflow_dispatch: the full suite split by package across full_shards jobs. (4) report: every go
-    test runs with -json through report, which prints the usual go test output, lists in the job
-    summary every skipped test with its reason, and saves each test's elapsed time as an artifact.
-    (5) a last job, if always(), writes each job's step durations from the jobs API into the
-    summary. Concurrency stays in the caller (one group per ref, cancel-in-progress only for
-    pull_request), and the README example carries it. Deferred to version two, as the registry idea
-    shared-go-ci-v2: the Nightly red issue, and shards balanced from the saved timings. The
-    template's own stack/go and go/cli ci.yml call it with uses: ./.github/workflows/go-ci.yml,
-    keeping their other jobs; each branch gets its .github/smoke.txt. go-ci.yml and .github/go-ci/
-    are template_only, so no render carries a copy; a render's ci.yml calls the template's workflow
-    at a pinned SHA instead, shipped as a .project file a setup step moves, as LICENSE.project is,
-    surviving the literal replacement. main's LICENSE-EXCEPTION gets one sentence: calling the
-    template's shared workflows and actions from any repository is allowed under any license. The
-    README gets a section Calling the shared CI, with a ten-line caller example pinned to a SHA, and
-    names itos-container as a later caller. No guard or refusing check beyond check-smoke. Prove it
-    with a pull request from a branch into stack/go whose run is green with step timings and skipped
-    tests in the summary and a Test trailer honoured, then land it through itos push; CI, Itos and
-    Template check green on all three heads; close #32 naming the commits.
+    go-template-itos#32 and the person's calls of 2026-12-03: a project's CI comes from the
+    template through one shared, versioned workflow, so no project grows a slow, hand-made CI or
+    its own planner again; and tests are Gherkin scenarios first, Go unit tests second. Build on
+    stack/go a reusable workflow, .github/workflows/go-ci.yml (on: workflow_call), that any
+    repository calls pinned to a SHA, with its logic in one Go program in its own module,
+    .github/go-ci/ (subcommands plan, check-smoke, report and timings, unit tested), reading
+    feature files with cucumber's gherkin parser and the smoke file with a YAML library, nothing
+    else beyond the standard library. Each job checks the program out with repository
+    job.workflow_repository at ref job.workflow_sha, the commit the caller pinned, so the logic
+    lives once and no caller copies it; it is not a tools/bin program. It needs no itos: it
+    reads no itos.yaml, follows no itos footer rule and calls no itos command; the ideas of
+    itos's ci-repo and features/smoke.yaml are taken as plain code. Inputs, so a caller's ci.yml
+    is about ten lines: runner (default ubuntu-latest), node_cache_path, smoke_file (default
+    features/smoke.yaml), features_dir (default features), scenarios_test (the go test arguments
+    that run the scenarios, such as ./features), go_test_env (KEY=VALUE lines for the test
+    steps, a binary driver's variable among them), full_shards (default 4). The smoke file takes
+    itos's shape: one entry per feature file with live scenarios, file relative to features_dir,
+    each scenario's id and why, more saying why a file has more than one; and a go list, one
+    entry per Go package with its tests' names and whys, required only when the repository has
+    no live scenario. A live scenario has an ID tag (@ID-...) and no @wip. What version one
+    does: (1) every job: setup-go's cache is false when GOMODCACHE lies under node_cache_path,
+    true otherwise. (2) push and pull_request: build, vet and gofmt; check-smoke, failing when a
+    feature file with live scenarios has no entry, an ID is not live in its file, a file with
+    several lacks more, or a go entry names a test go test -list does not show; then the smoke
+    set plus what the change names, scenarios first: plain git trailers Scenarios: <ID>, ... and
+    Test: <package> <TestName> over the range, and the scenario IDs and go test lines in the
+    Done when section of each issue a pull request closes. Scenarios run through scenarios_test
+    with -scenarios set to a tag expression naming exactly the chosen IDs; Go tests as go test
+    <package> -run. The planner keeps only IDs, a package pattern and -run; a line that mentions
+    go test or a scenario but cannot be read that way runs the full suite and the job summary
+    says why, as does a range with no readable base. Event text reaches the program only through
+    env, never through an expression in run. (3) schedule and workflow_dispatch: the full suite,
+    the scenarios through -shard=i/n and the Go packages split across full_shards jobs. (4)
+    report: every go test runs with -json through report, which prints the usual output, lists
+    in the job summary every skipped test and scenario with its reason, and saves each
+    scenario's and test's elapsed time (each scenario is a subtest, godog's TestingT) as an
+    artifact. (5) a last job, if always(), writes each job's step durations from the jobs API
+    into the summary. Concurrency stays in the caller (one group per ref, cancel-in-progress
+    only for pull_request), and the README example carries it. Deferred to version two, the
+    registry idea shared-go-ci-v2: the Nightly red issue, and shards balanced by the saved
+    times. The template's own stack/go and go/cli ci.yml call it with uses:
+    ./.github/workflows/go-ci.yml, keeping their other jobs: stack/go, with no scenarios,
+    through a go-only smoke file; go/cli through features/smoke.yaml, one scenario per feature
+    file, its binary driver's variable in go_test_env. go-ci.yml and .github/go-ci/ are
+    template_only, so no render carries a copy; a render's ci.yml calls the template's workflow
+    at a pinned SHA instead, shipped as a .project file a setup step moves, as LICENSE.project
+    is, surviving the literal replacement. main's LICENSE-EXCEPTION gets one sentence: calling
+    the template's shared workflows and actions from any repository is allowed under any
+    license. The README gets a section Calling the shared CI, with a ten-line caller example
+    pinned to a SHA, the harness flags a caller's scenarios must take (-scenarios, -shard=i/n,
+    -timings, as the template's features/ does), and itos-container named as a later caller. No
+    guard or refusing check beyond check-smoke. Prove it with a pull request from a branch into
+    go/cli whose run is green with step timings and skipped tests in the summary and a Scenarios
+    trailer honoured, then land it through itos push; CI, Itos and Template check green on all
+    three heads; close #32 naming the commits.
   done_when:
     - run: sh -c 'grep -q "shared workflows" LICENSE-EXCEPTION && { test ! -f go.mod || { test -f .github/workflows/go-ci.yml && grep -q "go-ci.yml" .github/workflows/ci.yml && grep -q "Calling the shared CI" README.md && (cd .github/go-ci && go test ./...); }; }'
