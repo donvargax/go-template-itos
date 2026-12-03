@@ -1711,7 +1711,7 @@
     decisions go in decision records and the rule that a comment holds only what a tool reads, which
     these decision comments would need an exception or a reading tool for. Name no private project.
   done_when:
-    - run: test -f docs/plans/truthful-docs.md || git merge-base --is-ancestor HEAD origin/main
+    - run: test -f docs/plans/truthful-docs.md || git cat-file -e origin/plan/truthful-docs:docs/plans/truthful-docs.md
 - id: T-88
   type: ci
   title: Mutation runs report survivors and never fail a push or a nightly
