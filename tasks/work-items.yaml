@@ -1130,3 +1130,21 @@ items:
     status: todo
     depends_on: []
     kind: task
+  - id: shared-go-ci-v2
+    title: "Shared Go CI, version two: the Nightly red issue and shards balanced by saved timings"
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: [T-89]
+    kind: idea
+    why: >
+      Deferred from T-89. (1) The Nightly red issue, from the template's nightly: a report job opens
+      one issue per red night listing each red job's failing tests, comments on later red nights and
+      closes it on a green one, done by the shared workflow's program instead of
+      tools/bin/nightly-report, which then retires. Deferred because it needs every caller to grant
+      issues: write and to find the open issue across runs, and the template's own nightly already
+      does it, so version one loses nothing. (2) Full-suite shards balanced by each test's time from
+      the last full run's saved timings, as itos-cc's cd.yml does. Deferred because version one
+      first has to save those timings; balancing needs a few nights of them and a way to read the
+      last run's artifact.
+    refs: [https://github.com/donvargax/go-template-itos/issues/32]
