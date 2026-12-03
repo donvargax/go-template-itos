@@ -10,6 +10,9 @@ a project from this template, through itos-template or by copying its
 files, and to use, modify and distribute that project, including the parts
 of this template it contains, under terms of your choice.
 
+Calling the template's shared workflows and actions from any repository is allowed under any
+license.
+
 This exception does not cover distributing the template itself, or a
 modified copy of it, as a template: that stays under the GNU AGPL.
 
