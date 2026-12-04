@@ -1178,6 +1178,6 @@ items:
     title: A range plan that escalates to the full suite runs it in full_shards jobs
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task

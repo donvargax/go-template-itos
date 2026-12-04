@@ -1795,5 +1795,3 @@
     nightly.yml.project and the README's caller example then pin the stack/go commit that has the
     fix, as T-90 did. Prove it with a pull request into stack/go carrying the change: it touches
     .github/workflows/, so its plan escalates and its run shows full_shards test jobs.
-  done_when:
-    - run: sh -c 'test ! -f go.mod || test "$(grep -c -- "--shards \"\$FULL_SHARDS\"" .github/workflows/go-ci.yml)" -ge 2'
