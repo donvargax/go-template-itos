@@ -172,16 +172,24 @@ jobs:
             ' "$RUNNER_TEMP/red.json"
             if [ "${#args[@]}" -eq 0 ]; then
               echo "No go test result records a failing test: the failure is in a step's own output."
-            elif tests=$(itos-cc tests report --nightly-red "${args[@]}" 2>"$RUNNER_TEMP/report.err"); then
+            else
+              # One call a file: a file itos-cc cannot read costs its own section, not the others'.
               echo "Failing tests:"
               echo
-              printf '%s\n' "$tests"
-            else
-              echo "The failing tests could not be read: see the run's log."
-              echo
-              echo '```'
-              head -n 1 "$RUNNER_TEMP/report.err" | tr -d '\000-\010\013-\037\177' | sed 's/```/'"'''"'/g'
-              echo '```'
+              for arg in "${args[@]}"; do
+                if tests=$(itos-cc tests report --nightly-red "$arg" 2>"$RUNNER_TEMP/report.err"); then
+                  printf '%s\n' "$tests"
+                else
+                  echo "## ${arg%%=*}"
+                  echo
+                  echo "Its failing tests could not be read: see the run's log."
+                  echo
+                  echo '```'
+                  head -n 1 "$RUNNER_TEMP/report.err" | tr -d '\000-\010\013-\037\177' | sed "s/\`\`\`/'''/g"
+                  echo '```'
+                fi
+                echo
+              done
             fi
             mapfile -t inputs < <(find "$RUNNER_TEMP/results" -type f -name findings.txt -exec cat {} + 2>/dev/null |
               sed -n 's/^fuzz input: //p' | tr -d '\000-\010\013-\037\177' | tr '`' "'" | sort -u)
