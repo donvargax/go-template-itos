@@ -1726,17 +1726,21 @@
     (interface diff 3 of 2026-12-03, the person's call): no smoke file. On stack/go, which has
     no feature file, one test per package with unit tests carries the directive line
     //itoscc:smoke in its doc comment; on go/cli one scenario per feature file carries @smoke,
-    with a comment above the tags saying why; tests smoke check passes on both. The workflow's
-    smoke_file input becomes smoke_tag, empty meaning itos-cc's default @smoke. go/cli's
-    features harness takes a -godog.tags flag with godog's meaning, a comma-separated list of
-    tags any of which selects a scenario, combined with the @wip and leave-out rules, and a
-    -godog.format flag adding godog's formatter for it (cucumber:<file> writes the Cucumber JSON
-    beside the usual pretty output), so tests plan's default scenario command runs unchanged;
-    -scenarios, -shard and -timings stay. The README's Calling the shared CI says how a caller
-    marks its smoke set, which inputs exist and that callers grant issues and pull-requests
-    read. Prove it with a pull request into go/cli whose run shows the smoke set and a Scenarios
-    trailer's scenario in the plan and the summary, then one workflow_dispatch run of the full
-    suite in shards, green; CI, Itos and Template check green on all three heads.
+    with a comment above the tags saying why; tests smoke check passes on both. A tag only
+    changes how a scenario is run, so go/cli's scenario-moves range check names it in
+    ignored_tags: ['@smoke'], which itos gains in the release that also reads the @smoke tag
+    form (donvargax/itos#307, #103); the template's itos pin moves to that release, on every
+    branch where itos runs, before the tags are committed. The workflow's smoke_file input
+    becomes smoke_tag, empty meaning itos-cc's default @smoke. go/cli's features harness takes a
+    -godog.tags flag with godog's meaning, a comma-separated list of tags any of which selects a
+    scenario, combined with the @wip and leave-out rules, and a -godog.format flag adding
+    godog's formatter for it (cucumber:<file> writes the Cucumber JSON beside the usual pretty
+    output), so tests plan's default scenario command runs unchanged; -scenarios, -shard and
+    -timings stay. The README's Calling the shared CI says how a caller marks its smoke set,
+    which inputs exist and that callers grant issues and pull-requests read. Prove it with a
+    pull request into go/cli whose run shows the smoke set and a Scenarios trailer's scenario in
+    the plan and the summary, then one workflow_dispatch run of the full suite in shards, green;
+    CI, Itos and Template check green on all three heads.
   done_when:
     - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && test ! -e features/smoke.yaml && { grep -rqs "@smoke" features || grep -rq --include=*_test.go "^//itoscc:smoke" .; } && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'
 - id: T-91
