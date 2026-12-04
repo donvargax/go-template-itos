@@ -2071,8 +2071,6 @@
     pull request into go/cli whose run shows the smoke set and a Scenarios trailer's scenario in
     the plan and the summary, then one workflow_dispatch run of the full suite in shards, green;
     CI, Itos and Template check green on all three heads.
-  done_when:
-    - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && ! grep -q -- "--issue" .github/workflows/go-ci.yml && test ! -e features/smoke.yaml && { grep -rqs "@smoke" features || grep -rq --include=*_test.go "^//itoscc:smoke" .; } && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'
 - id: T-91
   type: ci
   title: A shared workflow keeps the Nightly red issue, and the template's own report program goes

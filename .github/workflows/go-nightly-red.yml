@@ -1,25 +1,28 @@
 name: Go nightly red
 
 # The shared Nightly red issue: any repository ends its nightly with one job calling this workflow,
-# pinned to a commit SHA. It reads no itos.yaml, checks out nothing and runs no program of the
-# caller's, only short steps of its own. The caller's job needs every other job of the nightly,
-# runs `if: ${{ !cancelled() }}` and grants `actions: read` and `issues: write`:
+# pinned to a commit SHA. It reads no itos.yaml and runs no program of the caller's, only short
+# steps of its own; it checks the caller's repository out, because itos-cc tests report names
+# packages by go.mod's module path and a bare folder would key them by import path. The caller's
+# job needs every other job of the nightly, runs `if: ${{ !cancelled() }}` and grants
+# `contents: read`, `actions: read` and `issues: write`:
 #
 #   red:
 #     needs: [every other job]
 #     if: ${{ !cancelled() }}
-#     permissions: { actions: read, issues: write }
+#     permissions: { contents: read, actions: read, issues: write }
 #     uses: <owner>/<repository>/.github/workflows/go-nightly-red.yml@<commit SHA>
 #
 # What it does: it lists the run's jobs from the jobs API; a job that concluded neither success nor
 # skipped is red. A red night opens the one open issue titled "Nightly red on <branch>" (label
 # nightly-red), or comments on it when one is open; a green night closes it. The body names each
 # red job with the steps that failed in it, then the failing tests that itos-cc tests report finds
-# in the run's artifacts named go-test-json-*, which go-ci.yml keeps for each of its test jobs and
-# a caller's own jobs may keep too. An artifact named go-test-json-<name> holds go test -json
-# files or Cucumber JSON files (a scenario job's); a file of one is named <name>, a file of
-# several <name> (<file>). A findings.txt in any
-# of them lists the fuzz inputs that failed, as tools/bin/nightly-fuzz writes it.
+# in the run's artifacts named go-test-json-*, which go-ci.yml keeps for each of its test jobs
+# (<job>.events.json for a unit job, <job>.cucumber.json for a scenario job) and a caller's own
+# jobs may keep too, as go test -json or Cucumber JSON files. A file of an artifact named
+# go-test-json-<name> that is alone in it is named <name>, a file of several <name> (<file>).
+# itos-cc is the release .github/go-ci/itos-cc.sha256 names, installed as go-ci.yml installs it. A
+# findings.txt in any of them lists the fuzz inputs that failed, as tools/bin/nightly-fuzz writes it.
 #
 # github.* is the caller's here. What cannot be read for the tests is said in the body, never a
 # failure of the job: the issue still names the run. The jobs list, which tells red from green,
@@ -31,13 +34,6 @@ on:
         description: The runner label the job runs on. It needs bash, curl, jq and the GitHub CLI.
         type: string
         default: ubuntu-latest
-      itos_cc_version:
-        description: >-
-          The itos-cc release that reads the go test events, downloaded from its GitHub release
-          and checked against a sha256 written in this workflow for Linux amd64 and arm64. A
-          version this workflow has no sum for fails the install.
-        type: string
-        default: 0.0.0
 
 permissions: {}
 
@@ -46,12 +42,14 @@ jobs:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 15
     permissions:
+      contents: read # the checkout, and the itos-cc pin
       actions: read # the run's jobs and the go test events the others kept
       issues: write # the Nightly red issue
     defaults:
       run:
         shell: bash
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # A night whose jobs died before keeping anything has none, and still reports.
       - name: Fetch the go test events
         continue-on-error: true
@@ -59,29 +57,60 @@ jobs:
         with:
           pattern: go-test-json-*
           path: ${{ runner.temp }}/results
-      # The caller's text reaches a step only through env, never through an expression in run.
+      # The release's archive is checked against the sha256 in .github/go-ci/itos-cc.sha256, the
+      # one place that names the itos-cc release, read from this workflow's own repository at the
+      # commit the call runs (a fetch of that one commit: actions/checkout can only write under
+      # the caller's workspace). The archive lands in RUNNER_TEMP, never in the caller's tree.
+      # The same step go-ci.yml runs, so both read the pin the same way.
       - name: Install itos-cc
         env:
-          VERSION: ${{ inputs.itos_cc_version }}
+          JOB_CONTEXT: ${{ toJSON(job) }}
         run: |
           case "$RUNNER_OS-$RUNNER_ARCH" in
-            Linux-X64) platform=linux-amd64 ;;
-            Linux-ARM64) platform=linux-arm64 ;;
-            *) echo "No itos-cc for $RUNNER_OS $RUNNER_ARCH: this workflow runs on Linux." >&2; exit 1 ;;
+            Linux-X64) target=linux-amd64; ext=tar.gz ;;
+            Linux-ARM64) target=linux-arm64; ext=tar.gz ;;
+            macOS-X64) target=darwin-amd64; ext=tar.gz ;;
+            macOS-ARM64) target=darwin-arm64; ext=tar.gz ;;
+            Windows-X64) target=windows-amd64; ext=zip ;;
+            *) echo "No itos-cc release for $RUNNER_OS $RUNNER_ARCH" >&2; exit 1 ;;
           esac
-          case "$VERSION-$platform" in
-            0.0.0-linux-amd64) sum=0000000000000000000000000000000000000000000000000000000000000000 ;;
-            0.0.0-linux-arm64) sum=0000000000000000000000000000000000000000000000000000000000000000 ;;
-            *) echo "No sha256 for itos-cc $VERSION on $platform is written in this workflow." >&2; exit 1 ;;
-          esac
-          asset="itos-cc-$VERSION-$platform.tar.gz"
-          bin="$RUNNER_TEMP/itos-cc"
-          mkdir -p "$bin"
-          curl -fsSL --retry 5 --retry-max-time 45 --connect-timeout 10 --max-time 60 \
-            -o "$RUNNER_TEMP/$asset" "https://github.com/donvargax/itos-cc/releases/download/v$VERSION/$asset"
-          (cd "$RUNNER_TEMP" && echo "$sum  $asset" | sha256sum -c -)
-          tar -xzf "$RUNNER_TEMP/$asset" -C "$bin" itos-cc
-          echo "$bin" >> "$GITHUB_PATH"
+          tmp=$RUNNER_TEMP
+          if [ "$RUNNER_OS" = Windows ]; then tmp=$(cygpath -u "$RUNNER_TEMP"); fi
+          # The job context's workflow_repository and workflow_sha, read through jq because the
+          # pinned actionlint does not know them yet.
+          repository=$(jq -r '.workflow_repository // empty' <<< "$JOB_CONTEXT")
+          sha=$(jq -r '.workflow_sha // empty' <<< "$JOB_CONTEXT")
+          if [ -z "$repository" ] || [ -z "$sha" ]; then
+            echo "The job context has no workflow_repository and workflow_sha, which GitHub Enterprise Server lacks" >&2
+            exit 1
+          fi
+          mkdir -p "$tmp/go-ci"
+          git init -q "$tmp/go-ci"
+          git -C "$tmp/go-ci" fetch -q --depth 1 "https://github.com/$repository" "$sha"
+          git -C "$tmp/go-ci" show FETCH_HEAD:.github/go-ci/itos-cc.sha256 > "$tmp/itos-cc.sha256"
+          pattern=" itos-cc-[0-9][0-9.]*-$target\\.$ext\$"
+          if [ "$(grep -cE "$pattern" "$tmp/itos-cc.sha256" || true)" -ne 1 ]; then
+            echo "itos-cc.sha256 needs exactly one line for $target.$ext" >&2
+            exit 1
+          fi
+          line=$(grep -E "$pattern" "$tmp/itos-cc.sha256")
+          name=${line##* }
+          version=${name#itos-cc-}
+          version=${version%"-$target.$ext"}
+          echo "itos-cc $version for $target"
+          curl -fsSL -o "$tmp/$name" "https://github.com/donvargax/itos-cc/releases/download/v$version/$name"
+          if command -v sha256sum >/dev/null; then
+            (cd "$tmp" && printf '%s\n' "$line" | sha256sum -c -)
+          else
+            (cd "$tmp" && printf '%s\n' "$line" | shasum -a 256 -c -)
+          fi
+          mkdir -p "$tmp/itos-cc"
+          if [ "$ext" = zip ]; then
+            unzip -q "$tmp/$name" -d "$tmp/itos-cc"
+          else
+            tar -xzf "$tmp/$name" -C "$tmp/itos-cc"
+          fi
+          echo "$RUNNER_TEMP/itos-cc" >> "$GITHUB_PATH"
       - name: Open, comment on or close the Nightly red issue
         env:
           GH_TOKEN: ${{ github.token }}

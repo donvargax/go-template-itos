@@ -145,6 +145,7 @@ jobs:
     needs: [linux, macos, windows, boundary, explore]
     if: ${{ !cancelled() }}
     permissions:
+      contents: read # the checkout: tests report reads go.mod
       actions: read # the run's jobs and the events the others kept
       issues: write # the Nightly red issue
     uses: ./.github/workflows/go-nightly-red.yml
