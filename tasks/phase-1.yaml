@@ -1725,7 +1725,7 @@
     its own beyond short shell steps; no itos. The smoke set is marked where each test lives
     (interface diff 3 of 2026-12-03, the person's call): no smoke file. On stack/go, which has
     no feature file, one test per package with unit tests carries the directive line
-    //itos-cc:smoke in its doc comment; on go/cli one scenario per feature file carries @smoke,
+    //itoscc:smoke in its doc comment; on go/cli one scenario per feature file carries @smoke,
     with a comment above the tags saying why; tests smoke check passes on both. The workflow's
     smoke_file input becomes smoke_tag, empty meaning itos-cc's default @smoke. go/cli's
     features harness takes a -godog.tags flag with godog's meaning, a comma-separated list of
@@ -1738,7 +1738,7 @@
     trailer's scenario in the plan and the summary, then one workflow_dispatch run of the full
     suite in shards, green; CI, Itos and Template check green on all three heads.
   done_when:
-    - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && test ! -e features/smoke.yaml && { grep -rqs "@smoke" features || grep -rq --include=*_test.go "^//itos-cc:smoke" .; } && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'
+    - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && test ! -e features/smoke.yaml && { grep -rqs "@smoke" features || grep -rq --include=*_test.go "^//itoscc:smoke" .; } && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'
 - id: T-91
   type: ci
   title: A shared workflow keeps the Nightly red issue, and the template's own report program goes
