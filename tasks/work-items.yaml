@@ -1170,7 +1170,7 @@ items:
   - id: T-92
     title: The template runs itos 8.50.2, whose push names its target
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
