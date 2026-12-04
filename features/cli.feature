@@ -29,7 +29,8 @@ Feature: The command line
     Then it exits with code 0
     And the second line of its standard output is "commit" and the stamped commit
 
-  @ID-CLI-04 @count-cli
+  # Smoke: a mistyped command exits 81 and names the one meant, the rule every command follows.
+  @smoke @ID-CLI-04 @count-cli
   Scenario: an unknown command exits 81, naming it and the command meant
     When go-template-itos runs with "versio"
     Then it exits with code 81
