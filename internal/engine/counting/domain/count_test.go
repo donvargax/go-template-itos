@@ -11,6 +11,10 @@ import (
 	"pgregory.net/rapid"
 )
 
+// TestCountCountsLogicalLinesAndUnicodeWhitespaceWords checks the count every other part of the
+// example rests on.
+//
+//itoscc:smoke
 func TestCountCountsLogicalLinesAndUnicodeWhitespaceWords(t *testing.T) {
 	tests := []struct {
 		name  string
