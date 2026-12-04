@@ -286,7 +286,9 @@ jobs:
           go-version-file: go.mod
           cache: ${{ steps.cache.outputs.enabled }}
       - *install_itos_cc
-      # A unit job's command may chain go test calls, so -json reaches each through GOFLAGS. A
+      # A unit job's command may chain go test calls, so -json reaches each through a shell
+      # function that wraps go test only: GOFLAGS=-json would also reach go env and go build, in
+      # every process a test starts (a test reading go env GOOS would read JSON). A
       # scenario job's command writes the Cucumber report itself, to the plan's path. The test's
       # own exit is the job's result: the report is read whatever it said, and a report that
       # cannot be read fails the job only when the tests passed.
@@ -309,7 +311,8 @@ jobs:
           status=0
           if [ "$JOB_KIND" = unit ]; then
             report="$RUNNER_TEMP/go-test-json/$JOB_NAME.events.json"
-            env "${vars[@]}" GOFLAGS='-json -count=1' bash -c "$JOB_COMMAND" > "$report" || status=$?
+            # shellcheck disable=SC2016 # the dollars belong to the inner shell
+            env "${vars[@]}" GOFLAGS=-count=1 bash -c 'go() { if [ "$1" = test ]; then shift; command go test -json "$@"; else command go "$@"; fi; }; eval "$JOB_COMMAND"' > "$report" || status=$?
           else
             report="$JOB_REPORT"
             env "${vars[@]}" GOFLAGS=-count=1 bash -c "$JOB_COMMAND" || status=$?
