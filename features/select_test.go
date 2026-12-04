@@ -102,6 +102,8 @@ func TestTagListFilterRefusesATagNoFeatureHasAndAnUnreadableFolder(t *testing.T)
 	}
 }
 
+// TestFilterTakesGodogTagsOrScenariosOrNeitherAndRefusesBoth holds the one rule of the two flags: a
+// run selects scenarios by -godog.tags or by -scenarios, never by both at once.
 func TestFilterTakesGodogTagsOrScenariosOrNeitherAndRefusesBoth(t *testing.T) {
 	defer func(tags, expression string) { *godogTags, *scenarios = tags, expression }(*godogTags, *scenarios)
 	dir := fixtureDir(t, fixture)
