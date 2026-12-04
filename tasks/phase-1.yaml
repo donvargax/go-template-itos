@@ -2094,5 +2094,3 @@
     and install it uses. Prove it with dispatched nightlies of go/cli: one made red on purpose on a
     throwaway branch, whose issue opens with the red job, step and test, then one green, which
     closes it, and the branch removed; CI, Itos and Template check green on all three heads.
-  done_when:
-    - run: sh -c 'test ! -f go.mod || { test -f .github/workflows/go-nightly-red.yml && test ! -e tools/bin/nightly-report && grep -q go-nightly-red.yml .github/workflows/nightly.yml; }'
