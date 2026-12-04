@@ -2035,10 +2035,10 @@
     template_only; the binary goes into RUNNER_TEMP, never into the caller's tree. A plan job:
     checkout with full history, the setup-go cache rule, itos-cc tests smoke check (its exit 1
     fails the run), then itos-cc tests plan --json with --smoke-tag from the smoke_tag input
-    when given. On pull_request the range is the base SHA to the head, with an --issue file per
-    issue the pull request closes (GraphQL closingIssuesReferences, its body written by gh or
-    curl into RUNNER_TEMP, the token reading issues and pull requests); on push it is before to
-    the SHA. A range git cannot read (a new branch's zeros, a before outside the fetched
+    when given. On pull_request the range is the base SHA to the head; on push it is before to
+    the SHA. The planner reads only git, the diff, @smoke and commit trailers, never an issue
+    body (the person, 2026-12-03: tests plan --issue is removed), so the workflow fetches no
+    issue and passes no --issue. A range git cannot read (a new branch's zeros, a before outside the fetched
     history) runs --full instead and the summary says why. On schedule and workflow_dispatch it
     is --full --shards from the full_shards input (default 4). A timings file restored from
     actions/cache under a key naming the runner and the branch is passed as --timings. The
@@ -2067,12 +2067,12 @@
     godog's formatter for it (cucumber:<file> writes the Cucumber JSON beside the usual pretty
     output), so tests plan's default scenario command runs unchanged; -scenarios, -shard and
     -timings stay. The README's Calling the shared CI says how a caller marks its smoke set,
-    which inputs exist and that callers grant issues and pull-requests read. Prove it with a
+    which inputs exist and that callers grant actions read for the timings. Prove it with a
     pull request into go/cli whose run shows the smoke set and a Scenarios trailer's scenario in
     the plan and the summary, then one workflow_dispatch run of the full suite in shards, green;
     CI, Itos and Template check green on all three heads.
   done_when:
-    - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && test ! -e features/smoke.yaml && { grep -rqs "@smoke" features || grep -rq --include=*_test.go "^//itoscc:smoke" .; } && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'
+    - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && ! grep -q -- "--issue" .github/workflows/go-ci.yml && test ! -e features/smoke.yaml && { grep -rqs "@smoke" features || grep -rq --include=*_test.go "^//itoscc:smoke" .; } && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'
 - id: T-91
   type: ci
   title: A shared workflow keeps the Nightly red issue, and the template's own report program goes
