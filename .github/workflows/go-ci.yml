@@ -209,7 +209,12 @@ jobs:
           smoke=()
           if [ -n "$SMOKE_TAG" ]; then smoke=(--smoke-tag "$SMOKE_TAG"); fi
           timings=()
-          if [ -f "$TIMINGS" ]; then timings=(--timings "$TIMINGS"); fi
+          if [ -f "$TIMINGS" ]; then
+            timings=(--timings "$TIMINGS")
+            echo "The shards are balanced by the timings an earlier run kept: $(jq -c '[.go[] | length]' "$TIMINGS") tests of each kind"
+          else
+            echo "No timings from an earlier run: the shards are balanced by count"
+          fi
 
           itos-cc tests smoke check "${smoke[@]}"
 
