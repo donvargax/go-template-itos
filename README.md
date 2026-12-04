@@ -147,7 +147,7 @@ jobs:
       contents: read
       actions: read
       issues: write
-    uses: donvargax/go-template-@itos@/.github/workflows/go-nightly-red.yml@0000000000000000000000000000000000000000
+    uses: donvargax/go-template-@itos@/.github/workflows/go-nightly-red.yml@948e1a033b4091c22d4ccad66f19db769ff89ea7
 ```
 
 The last job needs every other job, so it runs once they are all done, and grants `contents: read`,

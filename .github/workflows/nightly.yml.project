@@ -155,4 +155,4 @@ jobs:
       contents: read # the checkout: tests report reads go.mod
       actions: read # the run's jobs and the events the others kept
       issues: write # the Nightly red issue
-    uses: donvargax/go-template-@itos@/.github/workflows/go-nightly-red.yml@0000000000000000000000000000000000000000
+    uses: donvargax/go-template-@itos@/.github/workflows/go-nightly-red.yml@948e1a033b4091c22d4ccad66f19db769ff89ea7
