@@ -35,11 +35,9 @@ test command. Add an entry for each slice or domain; say where to look, not what
 
 ## Tools and nightly
 
-- Start: `tools/bin/pinned`, the launcher gates run scanners through; `.github/workflows/nightly.yml`,
-  which calls `go-ci.yml` for each platform, runs the `tools/bin/nightly-*` scripts and ends with a
-  call of `go-nightly-red.yml`, the Nightly red issue from the jobs API and the `go-test-json-*`
-  artifacts. Fuzz targets are `Fuzz*` tests.
-- Test: `go test ./tools/pinned/...`, and `go tool actionlint` for the workflows
+- Start: `tools/bin/pinned`, the launcher gates run scanners through; `.github/workflows/nightly.yml`
+  with the `tools/bin/nightly-*` it runs, and `go-nightly-red.yml`, the issue. Fuzz targets: `Fuzz*` tests.
+- Test: `go test ./tools/pinned/...`
 
 ## Test selection
 
