@@ -48,8 +48,8 @@ test command. Add an entry for each slice or domain; say where to look, not what
 
 - Start: `.github/workflows/go-ci.yml`, which installs a pinned `itos-cc` and runs what
   `itos-cc tests plan` selects, `.github/go-ci/itos-cc.sha256`, the one place that names the
-  itos-cc release it installs, and `features/smoke.yaml`, the smoke set that
-  `itos-cc tests smoke check` holds complete: one scenario of each feature file and one test of
-  each package with unit tests.
+  itos-cc release it installs. The smoke set is marked where each test lives: `@smoke` on one
+  live scenario of each feature file, and the line `//itos-cc:smoke` in the doc comment of one
+  test of each package with unit tests; `itos-cc tests smoke check` holds them complete.
 - Harness: `features/select.go` (`-godog.tags` and `-godog.format` beside `-scenarios`); a change
   names more tests with a `Scenarios: ID-...` or `Test: <package> <TestName>` commit trailer.

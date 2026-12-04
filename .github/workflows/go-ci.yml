@@ -5,7 +5,7 @@ name: Go CI
 # What a call does:
 #
 #   static   build, vet and gofmt over the whole module.
-#   plan     installs a pinned itos-cc, holds the smoke file with `itos-cc tests smoke check`, and
+#   plan     installs a pinned itos-cc, holds the smoke marks with `itos-cc tests smoke check`, and
 #            asks `itos-cc tests plan` what to run. A push or pull request runs the smoke set plus
 #            the scenarios and tests its commits (a Scenarios: or Test: trailer) and the issues
 #            its pull request closes (their Done when) name. A schedule or a manual run, a branch's
@@ -36,10 +36,11 @@ on:
           "File exists" and its post step spends minutes saving. Empty on a hosted runner.
         type: string
         default: ""
-      smoke_file:
+      smoke_tag:
         description: >-
-          The smoke file: the tests every run includes, one scenario of each feature file and one
-          test of each package with unit tests, each with why. Empty means features/smoke.yaml.
+          The tag that marks a scenario as part of the smoke set, which every run includes. Empty
+          means itos-cc's own, @smoke. A unit test is marked by the line //itos-cc:smoke in its
+          doc comment.
         type: string
         default: ""
       go_test_env:
@@ -201,12 +202,12 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-          SMOKE_FILE: ${{ inputs.smoke_file }}
+          SMOKE_TAG: ${{ inputs.smoke_tag }}
           FULL_SHARDS: ${{ inputs.full_shards }}
           TIMINGS: ${{ runner.temp }}/go-timings.json
         run: |
           smoke=()
-          if [ -n "$SMOKE_FILE" ]; then smoke=(--smoke "$SMOKE_FILE"); fi
+          if [ -n "$SMOKE_TAG" ]; then smoke=(--smoke-tag "$SMOKE_TAG"); fi
           timings=()
           if [ -f "$TIMINGS" ]; then timings=(--timings "$TIMINGS"); fi
 

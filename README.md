@@ -103,13 +103,14 @@ The caller keeps concurrency and grants `contents`, `actions`, `issues` and `pul
 `actions` for the step durations, the other two so the plan can read the issues a pull request
 closes. A called workflow cannot hold more than its caller grants.
 
-The caller's smoke file, `features/smoke.yaml` (or the path in `smoke_file`), is a list that
-`itos-cc tests smoke check` holds complete. It has one live scenario of each feature file and one
-test of each package with unit tests, each with a `why`; a project with no feature file lists only
-packages. The run stops when the file lacks one of them, names a test that is gone or lists a `@wip`
-scenario.
+The caller marks its smoke set where each test lives; there is no list to keep. One live scenario of
+each feature file carries the tag `@smoke` (or the tag in `smoke_tag`), with a comment above its tags
+saying why. A project with no feature file marks one test of each package with unit tests by the line
+`//itos-cc:smoke` in its doc comment. `itos-cc tests smoke check` holds that complete: the run stops
+when a feature file has no live `@smoke` scenario, when a package has no marked test, or when
+`@smoke` sits on a `@wip` scenario.
 
-Its inputs are `runner` (default `ubuntu-latest`), `node_cache_path`, `smoke_file`, `go_test_env`
+Its inputs are `runner` (default `ubuntu-latest`), `node_cache_path`, `smoke_tag`, `go_test_env`
 and `full_shards` (default 4). `go_test_env` is one `KEY=VALUE` to a line for the test step. The
 itos-cc release the workflow installs is not an input: `.github/go-ci/itos-cc.sha256` in the
 template names it, with the sha256 of its archives, and each job reads that file at the commit the
