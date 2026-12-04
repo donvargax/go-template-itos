@@ -73,8 +73,8 @@ moves it. itos-container is the next to call it.
 
 What runs is the project's smoke set plus what a change names. A push or pull request runs the
 smoke set and the scenarios and tests named by a trailer of its commits (`Scenarios: ID-CART-01`,
-or `Test:` with a package and a test name) and by the Done when section of each issue its pull
-request closes. A schedule, a manual run, a branch's first push and a range git cannot read run
+or `Test:` with a package and a test name). The plan reads only git: the range's commits, the
+`@smoke` marks and the diff. A schedule, a manual run, a branch's first push and a range git cannot read run
 the full suite, in `full_shards` jobs balanced by the timings the last run kept in the cache. The
 plan and why it is what it is are in the run's summary. A job's go test events (or its Cucumber
 report) stay as the artifact `go-test-json-<runner>-<job name>`.
@@ -87,8 +87,6 @@ on:
 permissions:
   contents: read
   actions: read
-  issues: read
-  pull-requests: read
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -99,14 +97,13 @@ jobs:
       go_test_env: RAPID_CHECKS=1
 ```
 
-The caller keeps concurrency and grants `contents`, `actions`, `issues` and `pull-requests` read:
-`actions` for the step durations, the other two so the plan can read the issues a pull request
-closes. A called workflow cannot hold more than its caller grants.
+The caller keeps concurrency and grants `contents` and `actions` read, `actions` for the step
+durations. A called workflow cannot hold more than its caller grants.
 
 The caller marks its smoke set where each test lives; there is no list to keep. One live scenario of
 each feature file carries the tag `@smoke` (or the tag in `smoke_tag`), with a comment above its tags
 saying why. A project with no feature file marks one test of each package with unit tests by the line
-`//itos-cc:smoke` in its doc comment. `itos-cc tests smoke check` holds that complete: the run stops
+`//itoscc:smoke` in its doc comment. `itos-cc tests smoke check` holds that complete: the run stops
 when a feature file has no live `@smoke` scenario, when a package has no marked test, or when
 `@smoke` sits on a `@wip` scenario.
 

@@ -123,8 +123,8 @@ template's own direct pushes and, in a made project, on the pull request before 
 
 The `test` job is a call to `.github/workflows/go-ci.yml`, the shared Go workflow any repository
 calls pinned to a SHA (the README's Calling the shared CI): build, vet and gofmt, then the tests
-`itos-cc tests plan` selects (the smoke set, marked by `@smoke` scenarios and `//itos-cc:smoke` tests, plus what a change's
-trailers and closed issues name; the full suite in shards on a schedule or by hand), each job
+`itos-cc tests plan` selects (the smoke set, marked by `@smoke` scenarios and `//itoscc:smoke` tests, plus what a change's
+commit trailers name; the full suite in shards on a schedule or by hand), each job
 reported through `itos-cc tests report`, and each job's step durations in the run's summary. It
 installs the itos-cc release named by `.github/go-ci/itos-cc.sha256` (the release's `checksums.txt`
 lines for its five archives, `template_only` like `go-ci.yml`), which each job reads from this

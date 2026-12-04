@@ -7,9 +7,9 @@ name: Go CI
 #   static   build, vet and gofmt over the whole module.
 #   plan     installs a pinned itos-cc, holds the smoke marks with `itos-cc tests smoke check`, and
 #            asks `itos-cc tests plan` what to run. A push or pull request runs the smoke set plus
-#            the scenarios and tests its commits (a Scenarios: or Test: trailer) and the issues
-#            its pull request closes (their Done when) name. A schedule or a manual run, a branch's
-#            first push and any range git cannot read run the full suite, in full_shards jobs.
+#            the scenarios and tests its commits name (a Scenarios: or Test: trailer). A schedule
+#            or a manual run, a branch's first push and any range git cannot read run the full
+#            suite, in full_shards jobs.
 #   test     one job for each job of the plan, scenarios first, each reported through
 #            `itos-cc tests report`: its log, its skipped tests with reasons, its failures and its
 #            slowest tests in the run's summary. Its go test -json events (unit jobs) or Cucumber
@@ -21,7 +21,7 @@ name: Go CI
 # github.* is the caller's here, and a concurrency group of this file's own equal to the caller's
 # deadlocks the call, so concurrency stays in the caller. So does the draft check: the caller's
 # `if` on the calling job. The caller also grants the permissions below, which a called workflow
-# cannot exceed: contents, issues, pull-requests and actions, all read.
+# cannot exceed: contents and actions, both read.
 on:
   workflow_call:
     inputs:
@@ -39,7 +39,7 @@ on:
       smoke_tag:
         description: >-
           The tag that marks a scenario as part of the smoke set, which every run includes. Empty
-          means itos-cc's own, @smoke. A unit test is marked by the line //itos-cc:smoke in its
+          means itos-cc's own, @smoke. A unit test is marked by the line //itoscc:smoke in its
           doc comment.
         type: string
         default: ""
@@ -95,10 +95,6 @@ jobs:
 
   plan:
     runs-on: ${{ inputs.runner }}
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       has_jobs: ${{ steps.plan.outputs.has_jobs }}
@@ -199,9 +195,6 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
           SHA: ${{ github.sha }}
-          PR: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
           SMOKE_TAG: ${{ inputs.smoke_tag }}
           FULL_SHARDS: ${{ inputs.full_shards }}
           TIMINGS: ${{ runner.temp }}/go-timings.json
@@ -230,32 +223,10 @@ jobs:
             full="the range starts at $from, which is no commit of the fetched history, so the plan is the full suite"
           fi
 
-          issues=()
-          if [ -z "$full" ] && [ "$EVENT" = pull_request ]; then
-            owner=${REPO%%/*}
-            name=${REPO#*/}
-            # shellcheck disable=SC2016 # the dollars are GraphQL variables
-            query='query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { closingIssuesReferences(first: 50) { nodes { number body repository { nameWithOwner } } } } } }'
-            jq -n --arg query "$query" --arg owner "$owner" --arg name "$name" --argjson number "$PR" \
-              '{query: $query, variables: {owner: $owner, name: $name, number: $number}}' > "$RUNNER_TEMP/closing.request.json"
-            if ! curl -fsS -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" \
-              --data @"$RUNNER_TEMP/closing.request.json" "$GITHUB_GRAPHQL_URL" > "$RUNNER_TEMP/closing.json" \
-              || ! jq -e '.errors | not' "$RUNNER_TEMP/closing.json" >/dev/null; then
-              echo "The issues this pull request closes could not be read. The calling workflow must grant issues: read and pull-requests: read." >&2
-              cat "$RUNNER_TEMP/closing.json" >&2 || true
-              exit 1
-            fi
-            for n in $(jq -r --arg repo "$REPO" '.data.repository.pullRequest.closingIssuesReferences.nodes[] | select(.repository.nameWithOwner == $repo) | .number' "$RUNNER_TEMP/closing.json"); do
-              jq -r --argjson n "$n" '.data.repository.pullRequest.closingIssuesReferences.nodes[] | select(.number == $n) | .body // ""' \
-                "$RUNNER_TEMP/closing.json" > "$RUNNER_TEMP/issue-$n.md"
-              issues+=(--issue "$RUNNER_TEMP/issue-$n.md")
-            done
-          fi
-
           if [ -n "$full" ]; then
             itos-cc tests plan --full --shards "$FULL_SHARDS" "${timings[@]}" "${smoke[@]}" --json > "$RUNNER_TEMP/plan.json"
           else
-            itos-cc tests plan "$from" "$to" "${issues[@]}" "${timings[@]}" "${smoke[@]}" --json > "$RUNNER_TEMP/plan.json"
+            itos-cc tests plan "$from" "$to" "${timings[@]}" "${smoke[@]}" --json > "$RUNNER_TEMP/plan.json"
           fi
 
           {
