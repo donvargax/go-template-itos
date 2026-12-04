@@ -1177,7 +1177,7 @@ items:
   - id: T-93
     title: A range plan that escalates to the full suite runs it in full_shards jobs
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
