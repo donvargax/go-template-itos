@@ -109,11 +109,12 @@ test of each package with unit tests, each with a `why`; a project with no featu
 packages. The run stops when the file lacks one of them, names a test that is gone or lists a `@wip`
 scenario.
 
-Its inputs are `runner` (default `ubuntu-latest`), `node_cache_path`, `smoke_file`, `go_test_env`,
-`itos_cc_version` and `full_shards` (default 4). `go_test_env` is one `KEY=VALUE` to a line for the
-test step. `itos_cc_version` is the itos-cc release the workflow installs, into the runner's temp
-directory and only when its archive matches the sha256 written in `go-ci.yml`; a version with no
-sums there does not install. When a self-hosted runner's `GOMODCACHE` lies under `node_cache_path`,
+Its inputs are `runner` (default `ubuntu-latest`), `node_cache_path`, `smoke_file`, `go_test_env`
+and `full_shards` (default 4). `go_test_env` is one `KEY=VALUE` to a line for the test step. The
+itos-cc release the workflow installs is not an input: `.github/go-ci/itos-cc.sha256` in the
+template names it, with the sha256 of its archives, and each job reads that file at the commit the
+call is pinned to. The archive goes into the runner's temp directory and runs only when it matches.
+When a self-hosted runner's `GOMODCACHE` lies under `node_cache_path`,
 setup-go's own cache is off, because its restore fails over a persistent volume and its post step
 spends minutes saving.
 

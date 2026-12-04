@@ -126,8 +126,9 @@ calls pinned to a SHA (the README's Calling the shared CI): build, vet and gofmt
 `itos-cc tests plan` selects (the smoke set in `features/smoke.yaml` plus what a change's
 trailers and closed issues name; the full suite in shards on a schedule or by hand), each job
 reported through `itos-cc tests report`, and each job's step durations in the run's summary. It
-installs an itos-cc release whose sha256 sums are written in `go-ci.yml`; moving the release is
-a change of that table. `proof` keeps what it does not run, the domain
+installs the itos-cc release named by `.github/go-ci/itos-cc.sha256` (the release's `checksums.txt`
+lines for its five archives, `template_only` like `go-ci.yml`), which each job reads from this
+repository at the commit its call is pinned to. Moving the release is a change of that file. `proof` keeps what it does not run, the domain
 coverage and the mutation run. `go-ci.yml` is `template_only`, so a render has no copy: its
 `ci.yml` is `ci.yml.project`, the same file with the call at the template's address and a pinned
 commit, which setup moves over `ci.yml`. Replacing the project name would rewrite that address, so
