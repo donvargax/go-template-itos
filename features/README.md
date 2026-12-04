@@ -102,6 +102,7 @@ formatter (`name:file`) beside the pretty output, and a relative file is the mod
 | `@bug-<n>`        | Reproduces a fixed bug. Added by `fix:` commits.                                     |
 | `@wip`            | Written, not yet implemented. Excluded from every run, and a `feat` may not name it. |
 | `@binary-only`    | Only the binary driver can hold it. The in-process driver leaves it out.             |
+| `@smoke`          | In the smoke set every CI run includes: one live scenario of each feature file.      |
 
 **IDs.** `<AREA>` is one word in capitals for the area of behaviour, and one feature file holds
 one area: `COUNT` is `count.feature`, `CLI` is `cli.feature`, `COMPL` is `completion.feature`.
