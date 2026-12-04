@@ -47,6 +47,10 @@ func TestUnreadableNamesThePath(t *testing.T) {
 	}
 }
 
+// TestFakeFilesHoldTheFilesContract checks that the fake the domain's tests read through behaves as
+// the port's contract says.
+//
+//itoscc:smoke
 func TestFakeFilesHoldTheFilesContract(t *testing.T) {
 	FilesContract(t, func() FilesCase {
 		content := []byte("one two\nthree\n")

@@ -53,13 +53,13 @@ jobs:
             tools/bin/pinned gitleaks git --redact --log-opts="$BASE..$HEAD"
           fi
 
-  # The shared Go CI: build, vet, gofmt and the tests, then each job's step durations in the run's
-  # summary. It is the template's workflow, called at a pinned commit; to take a newer one, move
+  # The shared Go CI: build, vet and gofmt, the tests itos-cc plans (the smoke set and what a change
+  # names), then each job's step durations in the run's summary. It is the template's workflow, called at a pinned commit; to take a newer one, move
   # the commit and read what changed first. RAPID_CHECKS=1: each property of the domain on one
   # random case.
   test:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@3c9e48f23f6200d5c4486cfe76c623d0fcc5cddf
     with:
       go_test_env: RAPID_CHECKS=1
 

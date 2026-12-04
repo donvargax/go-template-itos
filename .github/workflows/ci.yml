@@ -53,8 +53,8 @@ jobs:
             tools/bin/pinned gitleaks git --redact --log-opts="$BASE..$HEAD"
           fi
 
-  # The shared Go CI (go-ci.yml): build, vet, gofmt and the tests, then each job's step durations
-  # in the run's summary. A made project calls the template's copy of it at a pinned commit
+  # The shared Go CI (go-ci.yml): build, vet and gofmt, the tests itos-cc plans (the smoke set and
+  # what a change names), then each job's step durations in the run's summary. A made project calls the template's copy of it at a pinned commit
   # instead (ci.yml.project). RAPID_CHECKS=1: each property of the domain on one random case.
   test:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}

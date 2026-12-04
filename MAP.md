@@ -1,39 +1,38 @@
 # Map
 
-Where to start in each part of the code. Each entry names the files to read first, the fake
-that stands in for its port in tests and the command that tests it. Add an entry when a slice
-or domain is added; keep each to a few lines and say where to look, not what the code does.
+Where to start in each part of the code: the files to read first, the fake for its port and the
+test command. Add an entry for each slice or domain; say where to look, not what the code does.
 
 ## Counting
 
-- Start: `internal/engine/counting/domain/count.go`, the domain that counts lines and words, and
-  `internal/engine/counting/port/files.go`, the `Files` port it reads through.
-- Adapter: `internal/engine/counting/disk/files.go`, the read-only disk implementation of the port.
-- Fake: `internal/engine/counting/port/porttest/files.go`, the in-memory `Files` the domain's
-  tests use, and `files_contract.go`, `FilesContract`, which the fake's and the disk adapter's tests
-  both run.
+- Start: `internal/engine/counting/domain/count.go`, the domain, and `port/files.go`, the `Files`
+  port it reads through.
+- Adapter: `disk/files.go`, the read-only disk implementation.
+- Fake: `port/porttest/files.go`, the in-memory `Files`; `files_contract.go`, the contract the
+  fake and the disk adapter both pass.
 - Test: `go test ./internal/engine/counting/...`
 
 ## Import rules
 
-- Start: `.golangci.yml`, which gives each package a role by its path and refuses any Go code
-  under `internal` that has none, and `tools/architecture`, the graph check that resolves the
-  owner and layer arrows depguard cannot. The fixtures that prove both are
-  `tools/testdata/architecture/cases.json`, a case per arrow.
-- Test: `tools/bin/architecture-check`, which inspects the repository and then runs the fixtures.
+- Start: `.golangci.yml`, each package's role by its path, and `tools/architecture`, the graph
+  check for arrows depguard cannot hold; fixtures: `tools/testdata/architecture/cases.json`.
+- Test: `tools/bin/architecture-check`.
 
 ## Pinned tools
 
-- Start: `tools/bin/pinned`, the launcher every gate runs scanners and linters through; its cache is
-  in the git common directory, shared by all worktrees.
-- Test: `go test ./tools/pinned/...`, which runs the launcher against a local release server.
+- Start: `tools/bin/pinned`, the launcher gates run scanners and linters through.
+- Test: `go test ./tools/pinned/...`, against a local release server.
 
 ## Nightly
 
 - Start: `.github/workflows/nightly.yml`, which calls `go-ci.yml` for each platform, runs
   `tools/bin/nightly-fuzz`, `tools/bin/nightly-properties` and `tools/bin/e2e-coverage`, and ends
   with a call of `go-nightly-red.yml`, the Nightly red issue from the jobs API and the
-  `go-test-json-*` artifacts. Fuzz targets are `Fuzz*` tests, as
-  `FuzzCount` in `internal/engine/counting/domain`.
-- Test: `go tool actionlint`; the scripts and the workflows run only in the
-  nightly (`gh workflow run nightly.yml --ref <branch>`).
+  `go-test-json-*` artifacts. Fuzz targets are `Fuzz*` tests.
+- Test: `go tool actionlint`; the rest runs in the nightly.
+
+## Test selection
+
+- Start: `.github/workflows/go-ci.yml`, which runs what `itos-cc tests plan` selects with the
+  itos-cc that `.github/go-ci/itos-cc.sha256` names. The smoke set is marked in the code: the line
+  `//itoscc:smoke` in a test's doc comment, one test per package; `itos-cc tests smoke check`.
