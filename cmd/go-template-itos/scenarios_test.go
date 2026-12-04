@@ -29,7 +29,7 @@ import (
 // -shard=i/n and -timings=<file> work here as they do there.
 
 func TestScenarios(t *testing.T) {
-	filter, err := features.TagFilter(features.Selection(), filepath.Join("..", "..", "features"), features.BinaryOnly)
+	filter, err := features.Filter(filepath.Join("..", "..", "features"), features.BinaryOnly)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestScenarios(t *testing.T) {
 		Name:                "go-template-itos in process",
 		ScenarioInitializer: func(sc *godog.ScenarioContext) { features.Initialize(sc, &memory{}) },
 		Options: &godog.Options{
-			Format:      "pretty",
+			Format:      features.Format(filepath.Join("..", "..")),
 			Paths:       []string{filepath.Join("..", "..", "features")},
 			Tags:        filter,
 			Strict:      true,

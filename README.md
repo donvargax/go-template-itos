@@ -65,10 +65,19 @@ commits (survivors are reported, never fail the push); [docs/go.md](docs/go.md) 
 ## Calling the shared CI
 
 The `test` job in `.github/workflows/ci.yml` is one call to a reusable workflow, `go-ci.yml`, that
-the template keeps: it builds, vets, checks gofmt and runs `go test ./...`, then writes each
-job's step durations into the run's summary. Any repository calls it from its own `ci.yml`,
-pinned to a commit SHA so that a newer version reaches it only when its own commit moves it.
-itos-container is the next to call it.
+the template keeps. It builds, vets and checks gofmt, then runs the tests `itos-cc tests plan`
+selects and reports each job through `itos-cc tests report`: the log, the skipped tests with their
+reasons, the failures and the slowest tests in the run's summary. Any repository calls it from its
+own `ci.yml`, pinned to a commit SHA so that a newer version reaches it only when its own commit
+moves it. itos-container is the next to call it.
+
+What runs is the project's smoke set plus what a change names. A push or pull request runs the
+smoke set and the scenarios and tests named by a trailer of its commits (`Scenarios: ID-CART-01`,
+or `Test:` with a package and a test name). The plan reads only git: the range's commits, the
+`@smoke` marks and the diff. A schedule, a manual run, a branch's first push and a range git cannot read run
+the full suite, in `full_shards` jobs balanced by the timings the last run kept in the cache. The
+plan and why it is what it is are in the run's summary. A job's go test events (or its Cucumber
+report) stay as the artifact `go-test-json-<runner>-<job name>`.
 
 ```yaml
 on:
@@ -83,17 +92,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@3c9e48f23f6200d5c4486cfe76c623d0fcc5cddf
     with:
       go_test_env: RAPID_CHECKS=1
 ```
 
-The caller keeps concurrency and `actions: read`, which the summary needs. Its inputs are
-`runner` (default `ubuntu-latest`), `node_cache_path`, `smoke_file` and `go_test_env`, one
-`KEY=VALUE` to a line for the test step. When a self-hosted runner's `GOMODCACHE` lies under
-`node_cache_path`, setup-go's own cache is off, because its restore fails over a persistent
-volume and its post step spends minutes saving. `smoke_file` is declared for the test selection
-that is still to come and is not read yet.
+The caller keeps concurrency and grants `contents` and `actions` read, `actions` for the step
+durations. A called workflow cannot hold more than its caller grants.
+
+The caller marks its smoke set where each test lives; there is no list to keep. One live scenario of
+each feature file carries the tag `@smoke` (or the tag in `smoke_tag`), with a comment above its tags
+saying why. A project with no feature file marks one test of each package with unit tests by the line
+`//itoscc:smoke` in its doc comment. `itos-cc tests smoke check` holds that complete: the run stops
+when a feature file has no live `@smoke` scenario, when a package has no marked test, or when
+`@smoke` sits on a `@wip` scenario.
+
+Its inputs are `runner` (default `ubuntu-latest`), `node_cache_path`, `smoke_tag`, `go_test_env`
+and `full_shards` (default 4). `go_test_env` is one `KEY=VALUE` to a line for the test step. The
+itos-cc release the workflow installs is not an input: `.github/go-ci/itos-cc.sha256` in the
+template names it, with the sha256 of its archives, and each job reads that file at the commit the
+call is pinned to. The archive goes into the runner's temp directory and runs only when it matches.
+When a self-hosted runner's `GOMODCACHE` lies under `node_cache_path`,
+setup-go's own cache is off, because its restore fails over a persistent volume and its post step
+spends minutes saving.
 
 This project's own call also sets `GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1` in `go_test_env`, so
 the scenarios run against the built binary as well as in process.

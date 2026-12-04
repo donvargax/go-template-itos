@@ -2027,42 +2027,52 @@
     workflow go-ci.yml stops running go test ./... on every push: it installs a pinned itos-cc
     and runs what tests plan says, scenarios first. Install: input itos_cc_version, default the
     release that ships tests plan and report, downloaded from github.com/donvargax/itos-cc's
-    release for the runner's system and checked against a sha256 written in the workflow for
-    linux amd64 and arm64, darwin amd64 and arm64 and windows amd64, into RUNNER_TEMP, never
-    into the caller's tree. A plan job: checkout with full history, the setup-go cache rule,
-    itos-cc tests smoke check (its exit 1 fails the run), then itos-cc tests plan --json with
-    --smoke from the smoke_file input when given. On pull_request the range is the base SHA to
-    the head, with an --issue file per issue the pull request closes (GraphQL
-    closingIssuesReferences, its body written by gh or curl into RUNNER_TEMP, the token reading
-    issues and pull requests); on push it is before to the SHA. A range git cannot read (a new
-    branch's zeros, a before outside the fetched history) runs --full instead and the summary
-    says why. On schedule and workflow_dispatch it is --full --shards from the full_shards input
-    (default 4). A timings file restored from actions/cache under a key naming the runner and
-    the branch is passed as --timings. The plan's reasons go to the summary, and its jobs become
-    the test matrix. A static job keeps build, vet and gofmt. Each test job runs the job's
-    command with bash -c, with go_test_env, and keeps its exit status. A unit job runs under
-    GOFLAGS='-json -count=1' and pipes the events through itos-cc tests report --timings; a
-    scenario job runs under GOFLAGS=-count=1, its command writing the Cucumber JSON to the
-    plan's report path, then runs itos-cc tests report on that file with --timings (interface
-    diff 1 of 2026-12-03). Either way the step summary gets skipped tests with reasons, failures
-    and the slowest, and the job uploads its events or Cucumber file as the artifact
-    go-test-json-<runner>-<job name>. A last job, if always(), merges every job's events into
-    the timings file with tests report --timings and saves it to the cache under a new key, and
-    writes the step durations as today. No script of its own beyond short shell steps; no itos.
-    The template: features/smoke.yaml on stack/go, one Go test per package with unit tests
-    (stack/go has no feature file), and on go/cli one scenario per feature file, each with a
-    why, passing tests smoke check. go/cli's features harness takes a -godog.tags flag with
-    godog's meaning, a comma-separated list of tags any of which selects a scenario, combined
-    with the @wip and leave-out rules, and a -godog.format flag adding godog's formatter for it
-    (cucumber:<file> writes the Cucumber JSON beside the usual pretty output), so tests plan's
-    default scenario command runs unchanged; -scenarios, -shard and -timings stay. The README's
-    Calling the shared CI says what the caller's smoke file holds, which inputs exist and that
-    callers grant issues and pull-requests read. Prove it with a pull request into go/cli whose
-    run shows the smoke set and a Scenarios trailer's scenario in the plan and the summary, then
-    one workflow_dispatch run of the full suite in shards, green; CI, Itos and Template check
-    green on all three heads.
+    release for the runner's system and checked against one data file,
+    .github/go-ci/itos-cc.sha256 (the release's checksums.txt lines for linux amd64 and arm64,
+    darwin amd64 and arm64 and windows amd64), which each job checks out from
+    job.workflow_repository at job.workflow_sha, the commit the caller pinned, so the version
+    and sums live once for every shared workflow (T-91's reads the same file) and the file is
+    template_only; the binary goes into RUNNER_TEMP, never into the caller's tree. A plan job:
+    checkout with full history, the setup-go cache rule, itos-cc tests smoke check (its exit 1
+    fails the run), then itos-cc tests plan --json with --smoke-tag from the smoke_tag input
+    when given. On pull_request the range is the base SHA to the head; on push it is before to
+    the SHA. The planner reads only git, the diff, @smoke and commit trailers, never an issue
+    body (the person, 2026-12-03: tests plan --issue is removed), so the workflow fetches no
+    issue and passes no --issue. A range git cannot read (a new branch's zeros, a before outside the fetched
+    history) runs --full instead and the summary says why. On schedule and workflow_dispatch it
+    is --full --shards from the full_shards input (default 4). A timings file restored from
+    actions/cache under a key naming the runner and the branch is passed as --timings. The
+    plan's reasons go to the summary, and its jobs become the test matrix. A static job keeps
+    build, vet and gofmt. Each test job runs the job's command with bash -c, with go_test_env,
+    and keeps its exit status. A unit job runs under GOFLAGS='-json -count=1' and pipes the
+    events through itos-cc tests report --timings; a scenario job runs under GOFLAGS=-count=1,
+    its command writing the Cucumber JSON to the plan's report path, then runs itos-cc tests
+    report on that file with --timings (interface diff 1 of 2026-12-03). Either way the step
+    summary gets skipped tests with reasons, failures and the slowest, and the job uploads its
+    events or Cucumber file as the artifact go-test-json-<runner>-<job name>. A last job, if
+    always(), merges every job's events into the timings file with tests report --timings and
+    saves it to the cache under a new key, and writes the step durations as today. No script of
+    its own beyond short shell steps; no itos. The smoke set is marked where each test lives
+    (interface diff 3 of 2026-12-03, the person's call): no smoke file. On stack/go, which has
+    no feature file, one test per package with unit tests carries the directive line
+    //itoscc:smoke in its doc comment; on go/cli one scenario per feature file carries @smoke,
+    with a comment above the tags saying why; tests smoke check passes on both. A tag only
+    changes how a scenario is run, so go/cli's scenario-moves range check names it in
+    ignored_tags: ['@smoke'], which itos gains in the release that also reads the @smoke tag
+    form (donvargax/itos#307, #103); the template's itos pin moves to that release, on every
+    branch where itos runs, before the tags are committed. The workflow's smoke_file input
+    becomes smoke_tag, empty meaning itos-cc's default @smoke. go/cli's features harness takes a
+    -godog.tags flag with godog's meaning, a comma-separated list of tags any of which selects a
+    scenario, combined with the @wip and leave-out rules, and a -godog.format flag adding
+    godog's formatter for it (cucumber:<file> writes the Cucumber JSON beside the usual pretty
+    output), so tests plan's default scenario command runs unchanged; -scenarios, -shard and
+    -timings stay. The README's Calling the shared CI says how a caller marks its smoke set,
+    which inputs exist and that callers grant actions read for the timings. Prove it with a
+    pull request into go/cli whose run shows the smoke set and a Scenarios trailer's scenario in
+    the plan and the summary, then one workflow_dispatch run of the full suite in shards, green;
+    CI, Itos and Template check green on all three heads.
   done_when:
-    - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && test -f features/smoke.yaml && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'
+    - run: sh -c 'test ! -f go.mod || { grep -q "tests plan" .github/workflows/go-ci.yml && ! grep -q -- "--issue" .github/workflows/go-ci.yml && test ! -e features/smoke.yaml && { grep -rqs "@smoke" features || grep -rq --include=*_test.go "^//itoscc:smoke" .; } && { ! ls features/*.feature >/dev/null 2>&1 || grep -rq "godog.tags" features/*.go; }; }'
 - id: T-91
   type: ci
   title: A shared workflow keeps the Nightly red issue, and the template's own report program goes

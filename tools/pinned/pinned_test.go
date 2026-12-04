@@ -25,6 +25,10 @@ import (
 // platform and release metadata are replaced in a disposable copy of it; the repository's
 // pins, the real tool cache and the release services are never touched.
 
+// TestPinnedDownload checks that the launcher every gate's scanners and linters run through
+// downloads and verifies a tool.
+//
+//itoscc:smoke
 func TestPinnedDownload(t *testing.T) {
 	for _, tc := range []struct {
 		name      string

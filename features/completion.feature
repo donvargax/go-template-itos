@@ -10,7 +10,8 @@ Feature: Shell completion
   kong declares. The scripts name this project's own binary. The scenarios ask
   __complete, as a script would, on the three systems; no shell runs in them.
 
-  @ID-COMPL-01 @count-cli
+  # Smoke: the completion protocol answers at the top level, with the hidden command left out.
+  @smoke @ID-COMPL-01 @count-cli
   Scenario: a new word at the top completes to the commands, the hidden one left out
     When go-template-itos runs with "__complete ''"
     Then it exits with code 0

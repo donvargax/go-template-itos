@@ -12,6 +12,9 @@ import (
 	"github.com/itos-corp/go-template-itos/internal/engine/counting/port/porttest"
 )
 
+// TestFilesReadExistingFile reads a file from disk, which the one real adapter exists for.
+//
+//itoscc:smoke
 func TestFilesReadExistingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "input.txt")
 	want := []byte("read only\n")

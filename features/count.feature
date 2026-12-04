@@ -20,7 +20,8 @@ Feature: Count
   # A file whose last line has no newline still counts, CRLF is one separator and
   # punctuation stays inside a word, so the counts a person reads are the foundation's
   # and not a second rule written in the UI.
-  @ID-COUNT-01 @count-cli
+  # Smoke: count prints a file's lines and words, the command's central path.
+  @smoke @ID-COUNT-01 @count-cli
   Scenario: count prints a file's lines and words and hints at --json
     Given the file "notes.txt" contains "one two three", "four five"
     When go-template-itos runs with "count notes.txt"

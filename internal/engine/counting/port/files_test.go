@@ -2,6 +2,10 @@ package port
 
 import "testing"
 
+// TestFailuresNameTheirPath checks that a failure of the Files port names the path it concerns,
+// which every caller reports.
+//
+//itoscc:smoke
 func TestFailuresNameTheirPath(t *testing.T) {
 	tests := []struct {
 		failure ReadFailure

@@ -2,11 +2,13 @@ package features
 
 import (
 	"bufio"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -22,8 +24,49 @@ const Wip = "@wip"
 
 var scenarios = flag.String("scenarios", "", "run only the live scenarios with a tag this regular expression matches")
 
-// Selection is the -scenarios expression the run was given.
-func Selection() string { return *scenarios }
+// The flags tests plan's default scenario command passes, with godog's names
+// and meanings, so that command runs unchanged: go test ./features
+// -godog.tags=@ID-A,@ID-B -godog.format=cucumber:<file>. They are these two
+// flags only, not godog's whole set.
+var (
+	godogTags   = flag.String("godog.tags", "", "run only the live scenarios with any of these tags, comma-separated")
+	godogFormat = flag.String("godog.format", "", "also write this godog formatter's output, as name:file, beside the pretty output")
+)
+
+// Filter is godog's tag filter for the run's flags: -godog.tags, or -scenarios,
+// or neither, which selects every live scenario. Both at once is an error.
+func Filter(dir string, leaveOut ...string) (string, error) {
+	if *godogTags != "" && *scenarios != "" {
+		return "", errors.New("-scenarios and -godog.tags both select scenarios; give one")
+	}
+	if *godogTags != "" {
+		return TagListFilter(*godogTags, dir, leaveOut...)
+	}
+	return TagFilter(*scenarios, dir, leaveOut...)
+}
+
+// Format is godog's format for the run: pretty, then -godog.format when given.
+// A relative file in it is the module root's, which go test's own working
+// folder, the package's, is not, so the file lands where the caller named it
+// from the root.
+func Format(root string) string {
+	format := "pretty"
+	if *godogFormat != "" {
+		format += "," + rootedFormat(*godogFormat, root)
+	}
+	return format
+}
+
+func rootedFormat(format, root string) string {
+	parts := strings.Split(format, ",")
+	for i, part := range parts {
+		name, file, found := strings.Cut(part, ":")
+		if found && !filepath.IsAbs(file) {
+			parts[i] = name + ":" + filepath.Join(root, file)
+		}
+	}
+	return strings.Join(parts, ",")
+}
 
 // Begin readies a run for -shard and -timings, and tells the caller to stop
 // with an error when -shard is not i/n. Call it once, before the suite runs.
@@ -71,6 +114,30 @@ func TagFilter(selection, dir string, leaveOut ...string) (string, error) {
 	}
 	if len(each) == 0 {
 		return "", fmt.Errorf("no scenario has a tag that %s matches", selection)
+	}
+	return strings.Join(each, ","), nil
+}
+
+// TagListFilter is godog's tag filter for a comma-separated list of tags, any
+// of which selects a scenario: the live scenarios carrying one of them,
+// without any tag in leaveOut. A name that is no tag of the feature files is
+// an error, so a selection never runs nothing.
+func TagListFilter(list, dir string, leaveOut ...string) (string, error) {
+	never := ""
+	for _, tag := range append([]string{Wip}, leaveOut...) {
+		never += "&&~" + tag
+	}
+	known, err := featureTags(dir)
+	if err != nil {
+		return "", err
+	}
+	var each []string
+	for _, tag := range strings.Split(list, ",") {
+		tag = strings.TrimSpace(tag)
+		if !slices.Contains(known, tag) {
+			return "", fmt.Errorf("no scenario has the tag %q", tag)
+		}
+		each = append(each, tag+never)
 	}
 	return strings.Join(each, ","), nil
 }
