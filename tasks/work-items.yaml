@@ -1187,7 +1187,7 @@ items:
   - id: T-91
     title: A shared workflow keeps the Nightly red issue, and the template's own report program goes
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: [T-90]
     kind: task
