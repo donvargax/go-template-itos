@@ -92,7 +92,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@3c9e48f23f6200d5c4486cfe76c623d0fcc5cddf
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@40c2a329eb002543517a25fd0208c4fd93b7e1d1
     with:
       go_test_env: RAPID_CHECKS=1
 ```
@@ -137,7 +137,7 @@ permissions:
   actions: read
 jobs:
   linux:
-    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@3c9e48f23f6200d5c4486cfe76c623d0fcc5cddf
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@40c2a329eb002543517a25fd0208c4fd93b7e1d1
     with:
       runner: ubuntu-latest
   red:

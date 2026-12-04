@@ -9,7 +9,10 @@ name: Go CI
 #            asks `itos-cc tests plan` what to run. A push or pull request runs the smoke set plus
 #            the scenarios and tests its commits name (a Scenarios: or Test: trailer). A schedule
 #            or a manual run, a branch's first push and any range git cannot read run the full
-#            suite, in full_shards jobs.
+#            suite, in full_shards jobs. So does a range that itos-cc escalates to the full suite
+#            (a change to go.mod, go.sum or .github/workflows/): it is planned again with
+#            --shards. A range that stays small is not, for itos-cc splits a small plan into
+#            shards too, and the smoke set's few tests would become full_shards jobs.
 #   test     one job for each job of the plan, scenarios first, each reported through
 #            `itos-cc tests report`: its log, its skipped tests with reasons, its failures and its
 #            slowest tests in the run's summary. Its go test -json events (unit jobs) or Cucumber
@@ -227,6 +230,9 @@ jobs:
             itos-cc tests plan --full --shards "$FULL_SHARDS" "${timings[@]}" "${smoke[@]}" --json > "$RUNNER_TEMP/plan.json"
           else
             itos-cc tests plan "$from" "$to" "${timings[@]}" "${smoke[@]}" --json > "$RUNNER_TEMP/plan.json"
+            if jq -e .full "$RUNNER_TEMP/plan.json" > /dev/null; then
+              itos-cc tests plan "$from" "$to" --shards "$FULL_SHARDS" "${timings[@]}" "${smoke[@]}" --json > "$RUNNER_TEMP/plan.json"
+            fi
           fi
 
           {
