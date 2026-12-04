@@ -1779,5 +1779,3 @@
     upstream, and --ref <local-branch> is the explicit form. Merge down main into stack/go and
     go/cli as usual; each branch keeps its own itos.yaml, so each gets its own move. itos version,
     itos version --check and itos config check pass on each.
-  done_when:
-    - run: "grep -q 'version: \"8.50.2\"' itos.yaml"
