@@ -91,6 +91,10 @@ func TestTextPrintsEachEventsOutputAndKeepsLinesThatAreNotEvents(t *testing.T) {
 	}
 }
 
+// TestIssueNamesEachRedJobItsFailedStepsAndItsFailingTests checks that the nightly's issue names
+// what failed.
+//
+//itoscc:smoke
 func TestIssueNamesEachRedJobItsFailedStepsAndItsFailingTests(t *testing.T) {
 	dir := t.TempDir()
 	jobs := write(t, dir, "jobs.json", jobsPages)
