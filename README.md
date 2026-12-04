@@ -92,7 +92,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@40c2a329eb002543517a25fd0208c4fd93b7e1d1
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@adf42b1b3848a048d9c2d5f33d171ae9f6102df0
     with:
       go_test_env: RAPID_CHECKS=1
 ```
@@ -137,7 +137,7 @@ permissions:
   actions: read
 jobs:
   linux:
-    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@40c2a329eb002543517a25fd0208c4fd93b7e1d1
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@adf42b1b3848a048d9c2d5f33d171ae9f6102df0
     with:
       runner: ubuntu-latest
   red:
@@ -147,7 +147,7 @@ jobs:
       contents: read
       actions: read
       issues: write
-    uses: donvargax/go-template-@itos@/.github/workflows/go-nightly-red.yml@948e1a033b4091c22d4ccad66f19db769ff89ea7
+    uses: donvargax/go-template-@itos@/.github/workflows/go-nightly-red.yml@adf42b1b3848a048d9c2d5f33d171ae9f6102df0
 ```
 
 The last job needs every other job, so it runs once they are all done, and grants `contents: read`,

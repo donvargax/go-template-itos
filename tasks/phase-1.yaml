@@ -2125,5 +2125,20 @@
     nightly.yml.project and the README's caller example then pin the stack/go commit that has the
     fix, as T-90 did. Prove it with a pull request into stack/go carrying the change: it touches
     .github/workflows/, so its plan escalates and its run shows full_shards test jobs.
+- id: T-94
+  type: ci
+  title: The shared CI installs itos-cc 0.58.1, whose unit jobs run every package
+  why: >
+    itos-cc 0.58.1 (interface diff 9, itos-cc#94) writes a multi-package unit job as
+    itoscc_status=0; go test ./a || itoscc_status=1; ...; [ "$itoscc_status" = 0 ], so every package
+    runs and the job fails if any failed. Today's && chain stops at the first failing package and
+    hides the others. The form has no exit, so go-ci.yml's go() wrapper and eval in an inner bash -c
+    keep working unchanged. 0.57.0, 0.58.0 and 0.58.1 name no breaking change.
+    .github/go-ci/itos-cc.sha256 on stack/go takes the five lines of v0.58.1's checksums.txt, merged
+    down to go/cli. ci.yml.project, nightly.yml.project and the README's caller example then pin the
+    stack/go commit with the new file, as T-93 did; go-nightly-red.yml's pin moves to the same
+    commit, since it reads the sums file at its own pinned commit. tools/bin/pinned's itos-cc
+    (mutation and explore) stays at its version: out of scope. Prove it with the push runs of
+    stack/go and go/cli green, the install step logging itos-cc 0.58.1.
   done_when:
-    - run: sh -c 'test ! -f go.mod || test "$(grep -c -- "--shards \"\$FULL_SHARDS\"" .github/workflows/go-ci.yml)" -ge 2'
+    - run: sh -c 'test ! -f go.mod || grep -q "itos-cc-0.58.1-linux-amd64.tar.gz" .github/go-ci/itos-cc.sha256'

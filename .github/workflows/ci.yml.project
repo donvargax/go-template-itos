@@ -67,7 +67,7 @@ jobs:
   # step always runs them.
   test:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@40c2a329eb002543517a25fd0208c4fd93b7e1d1
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@adf42b1b3848a048d9c2d5f33d171ae9f6102df0
     with:
       go_test_env: |
         RAPID_CHECKS=1
