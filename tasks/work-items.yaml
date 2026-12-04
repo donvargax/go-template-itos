@@ -1167,3 +1167,10 @@ items:
     status: done
     depends_on: [T-90]
     kind: task
+  - id: T-92
+    title: The template runs itos 8.50.2, whose push names its target
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task

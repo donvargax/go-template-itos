@@ -1764,3 +1764,20 @@
     and install it uses. Prove it with dispatched nightlies of go/cli: one made red on purpose on a
     throwaway branch, whose issue opens with the red job, step and test, then one green, which
     closes it, and the branch removed; CI, Itos and Template check green on all three heads.
+- id: T-92
+  type: build
+  title: The template runs itos 8.50.2, whose push names its target
+  why: >
+    itos 8.50.0's plain itos push sent a branch with no upstream to origin/main; that fast-forwarded
+    this repository's main to go/cli's tree on 2026-12-03, and it was reset by hand. 8.50.1 refuses
+    that but also refused a worktree branch tracking main, and 8.50.2 keeps that flow with a warning
+    naming the target, refuses a branch with no upstream and prints the explicit command. Skip
+    8.50.1. Move the pin on main, stack/go and go/cli with itos upgrade 8.50.2 (pin.version and
+    pin.checksums only; it names .github/workflows/itos.yml's action step, which need not move, as
+    the repository's pin chooses the itos that runs). Its By hand section asks nothing of this
+    repository beyond what its landing flow already does: no trunk script pushes without an
+    upstream, and --ref <local-branch> is the explicit form. Merge down main into stack/go and
+    go/cli as usual; each branch keeps its own itos.yaml, so each gets its own move. itos version,
+    itos version --check and itos config check pass on each.
+  done_when:
+    - run: "grep -q 'version: \"8.50.2\"' itos.yaml"
