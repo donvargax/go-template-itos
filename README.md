@@ -97,23 +97,27 @@ permissions:
   actions: read
 jobs:
   linux:
-    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@3c9e48f23f6200d5c4486cfe76c623d0fcc5cddf
     with:
       runner: ubuntu-latest
   red:
     needs: [linux]
     if: ${{ !cancelled() }}
     permissions:
+      contents: read
       actions: read
       issues: write
     uses: donvargax/go-template-@itos@/.github/workflows/go-nightly-red.yml@0000000000000000000000000000000000000000
 ```
 
-The last job needs every other job, so it runs once they are all done, and grants `actions: read`
-and `issues: write`. It reads the run's jobs from the API, and the `go-test-json-*` artifacts for
-the tests: `go-ci.yml` keeps one for each test job, and a job of the caller's own that keeps its
-`go test -json` under that name is read too. Its inputs are `runner` (default `ubuntu-latest`,
-and it needs `bash`, `curl`, `jq` and the GitHub CLI) and `itos_cc_version`.
+The last job needs every other job, so it runs once they are all done, and grants `contents: read`,
+`actions: read` and `issues: write`. It checks the repository out, since `itos-cc tests report`
+names packages by `go.mod`'s module, reads the run's jobs from the API, and reads the
+`go-test-json-*` artifacts for the tests: `go-ci.yml` keeps one for each test job, and a job of
+the caller's own that keeps its `go test -json` or Cucumber report under that name is read too.
+It installs the itos-cc release that `.github/go-ci/itos-cc.sha256` names, as `go-ci.yml` does.
+Its one input is `runner` (default `ubuntu-latest`, and it needs `bash`, `curl`, `jq` and the
+GitHub CLI).
 
 ## Hooks
 
