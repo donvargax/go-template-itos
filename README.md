@@ -55,7 +55,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@899645c962acebcc3c24e1a90a77c0c7fc5adeb7
+    uses: donvargax/go-template-@itos@/.github/workflows/go-ci.yml@3c9e48f23f6200d5c4486cfe76c623d0fcc5cddf
     with:
       go_test_env: RAPID_CHECKS=1
 ```
