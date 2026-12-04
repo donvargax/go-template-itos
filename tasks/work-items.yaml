@@ -1134,33 +1134,9 @@ items:
     title: "Shared Go CI: call itos-cc's tests commands for the fast set, the sharded nightly and the Nightly red issue"
     phase: 1
     owner: null
-    status: todo
+    status: dropped
     depends_on: [T-89]
     kind: idea
-    why: >
-      Deferred from T-89. (1) The Nightly red issue, from the template's nightly: a report job opens
-      one issue per red night listing each red job's failing tests, comments on later red nights and
-      closes it on a green one, done by the shared workflow's program instead of
-      tools/bin/nightly-report, which then retires. Deferred because it needs every caller to grant
-      issues: write and to find the open issue across runs, and the template's own nightly already
-      does it, so version one loses nothing. (2) Full-suite shards balanced by each test's time from
-      the last full run's saved timings, as itos-cc's cd.yml does. Deferred because version one
-      first has to save those timings; balancing needs a few nights of them and a way to read the
-      last run's artifact.
-
-      Superseded scope (the person, 2026-12-03): the selection is itos-cc's, a command group of its
-      own (tests plan FROM TO, tests smoke check, tests report), delegated to itos-cc. Once itos-cc
-      releases it, the shared workflow installs that release pinned and calls it: tests smoke check
-      as a static step; tests plan over the push's or pull request's range for the fast set (smoke
-      plus the scenarios and Go tests the change names, scenarios first) and on schedule and
-      dispatch for the full run's shards, balanced by recorded time; tests report over each go test
-      -json for the skipped tests and scenarios in the summary, the saved timings and the Nightly
-      red issue's body, the workflow opening, commenting on and closing that issue. The template's
-      smoke files take the shape itos-cc defines: go/cli one scenario per feature file, stack/go a
-      Go test per package. This item then closes #32.
-
-      Specified as T-90 (the plan, the matrix, report and timings) and T-91 (the Nightly red
-      workflow and the template's nightly), 2026-12-03, against itos-cc's tests interface v1.
     refs: [https://github.com/donvargax/go-template-itos/issues/32]
   - id: readme-shared-ci-address
     title: The template's own README shows the shared CI's real address
