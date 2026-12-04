@@ -68,8 +68,10 @@ tests:
       - { command: "go test ./features -count=1 -scenarios={pattern}", as: pattern }
     range_checks:
       # Outside feat and fix, live scenarios only move, unchanged: itos's own rule, judged by
-      # the commit-msg hook and verify, so no commit but a feat or a fix weakens one.
-      - { name: scenario-moves, builtin: moves, except_types: [feat, fix] }
+      # the commit-msg hook and verify, so no commit but a feat or a fix weakens one. The @smoke
+      # tag is the one change allowed: it marks a scenario for the shared CI's smoke set and
+      # changes no behaviour.
+      - { name: scenario-moves, builtin: moves, except_types: [feat, fix], ignored_tags: ['@smoke'] }
 
 hooks:
   bin: itos
