@@ -336,11 +336,16 @@ jobs:
     if: ${{ always() }}
     runs-on: ${{ inputs.runner }}
     permissions:
+      contents: read
       actions: read
     defaults:
       run:
         shell: bash
     steps:
+      # tests report names a Go package by its path under go.mod's module, as the plan does, so
+      # the merge needs go.mod in its working folder: from a bare folder the keys are import
+      # paths, which no plan finds.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - *install_itos_cc
       - name: Restore the timings
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, as action.yml
