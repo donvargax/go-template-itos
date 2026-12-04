@@ -101,6 +101,10 @@ template_only:
   # template's copy at a pinned commit instead (ci.yml.project, the go stack's setup), so no
   # render carries this file.
   - .github/workflows/go-ci.yml
+  # The sha256 of the itos-cc release the shared CI installs, the one place that names it. The
+  # workflow reads it from the template's repository at the commit a call runs, so no render
+  # carries it either.
+  - .github/go-ci/itos-cc.sha256
   # Re-proves this template's renders; a made project has no renders to prove.
   - .github/workflows/template-check.yml
   # The template's own itos checks (commit shape, footers, ledger): a made project needs no

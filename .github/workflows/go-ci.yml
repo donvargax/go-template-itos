@@ -46,12 +46,6 @@ on:
         description: KEY=VALUE lines set for the test step, one variable to a line.
         type: string
         default: ""
-      itos_cc_version:
-        description: >-
-          The itos-cc release to install, without the v. Only a version whose checksums are
-          written in this file installs.
-        type: string
-        default: "0.52.1"
       full_shards:
         description: How many jobs each kind of the full suite splits into.
         type: number
@@ -133,12 +127,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: ${{ steps.cache.outputs.enabled }}
-      # The release's archive is checked against the sha256 written here before anything of it
-      # runs. It lands in RUNNER_TEMP, never in the caller's tree. This step is the same in each
-      # job that runs itos-cc, because a called workflow cannot share a local action.
-      - name: Install itos-cc
+      # The release's archive is checked against the sha256 in .github/go-ci/itos-cc.sha256, the
+      # one place that names the itos-cc release, read from this workflow's own repository at the
+      # commit the call runs (a fetch of that one commit: actions/checkout can only write under
+      # the caller's workspace). The archive lands in RUNNER_TEMP, never in the caller's tree.
+      # The step is an anchor, so the jobs that run itos-cc share it.
+      - &install_itos_cc
+        name: Install itos-cc
         env:
-          VERSION: ${{ inputs.itos_cc_version }}
+          JOB_CONTEXT: ${{ toJSON(job) }}
         run: |
           case "$RUNNER_OS-$RUNNER_ARCH" in
             Linux-X64) target=linux-amd64; ext=tar.gz ;;
@@ -148,32 +145,41 @@ jobs:
             Windows-X64) target=windows-amd64; ext=zip ;;
             *) echo "No itos-cc release for $RUNNER_OS $RUNNER_ARCH" >&2; exit 1 ;;
           esac
-          case "$VERSION-$target" in
-            0.52.1-darwin-amd64) want=2db906266ee28ad013791ed5c6c63339747fc7475fcce9eb88547201c2b27a1d ;;
-            0.52.1-darwin-arm64) want=919a843364301da623ae9c648d91ba2a5032d60e8c109e3449bdc30ff29c6e7c ;;
-            0.52.1-linux-amd64) want=24d8728db687b4432f6cf12f62a3c419fc13588948811573c0c580cae32c66ae ;;
-            0.52.1-linux-arm64) want=82410061d6cf7e7e7be671a6abc838168c006c3b8bec4825da748a515addec9a ;;
-            0.52.1-windows-amd64) want=14263116071e8613ee0f65bcf22611bfd823d3da0162f19b0c624725117eb4f7 ;;
-            *) echo "go-ci.yml has no checksum for itos-cc $VERSION on $target" >&2; exit 1 ;;
-          esac
           tmp=$RUNNER_TEMP
           if [ "$RUNNER_OS" = Windows ]; then tmp=$(cygpath -u "$RUNNER_TEMP"); fi
-          archive="$tmp/itos-cc-$VERSION-$target.$ext"
-          curl -fsSL -o "$archive" "https://github.com/donvargax/itos-cc/releases/download/v$VERSION/itos-cc-$VERSION-$target.$ext"
-          if command -v sha256sum >/dev/null; then
-            got=$(sha256sum "$archive")
-          else
-            got=$(shasum -a 256 "$archive")
-          fi
-          if [ "${got%% *}" != "$want" ]; then
-            echo "itos-cc $VERSION $target: sha256 ${got%% *}, expected $want" >&2
+          # The job context's workflow_repository and workflow_sha, read through jq because the
+          # pinned actionlint does not know them yet.
+          repository=$(jq -r '.workflow_repository // empty' <<< "$JOB_CONTEXT")
+          sha=$(jq -r '.workflow_sha // empty' <<< "$JOB_CONTEXT")
+          if [ -z "$repository" ] || [ -z "$sha" ]; then
+            echo "The job context has no workflow_repository and workflow_sha, which GitHub Enterprise Server lacks" >&2
             exit 1
+          fi
+          mkdir -p "$tmp/go-ci"
+          git init -q "$tmp/go-ci"
+          git -C "$tmp/go-ci" fetch -q --depth 1 "https://github.com/$repository" "$sha"
+          git -C "$tmp/go-ci" show FETCH_HEAD:.github/go-ci/itos-cc.sha256 > "$tmp/itos-cc.sha256"
+          pattern=" itos-cc-[0-9][0-9.]*-$target\\.$ext\$"
+          if [ "$(grep -cE "$pattern" "$tmp/itos-cc.sha256" || true)" -ne 1 ]; then
+            echo "itos-cc.sha256 needs exactly one line for $target.$ext" >&2
+            exit 1
+          fi
+          line=$(grep -E "$pattern" "$tmp/itos-cc.sha256")
+          name=${line##* }
+          version=${name#itos-cc-}
+          version=${version%"-$target.$ext"}
+          echo "itos-cc $version for $target"
+          curl -fsSL -o "$tmp/$name" "https://github.com/donvargax/itos-cc/releases/download/v$version/$name"
+          if command -v sha256sum >/dev/null; then
+            (cd "$tmp" && printf '%s\n' "$line" | sha256sum -c -)
+          else
+            (cd "$tmp" && printf '%s\n' "$line" | shasum -a 256 -c -)
           fi
           mkdir -p "$tmp/itos-cc"
           if [ "$ext" = zip ]; then
-            unzip -q "$archive" -d "$tmp/itos-cc"
+            unzip -q "$tmp/$name" -d "$tmp/itos-cc"
           else
-            tar -xzf "$archive" -C "$tmp/itos-cc"
+            tar -xzf "$tmp/$name" -C "$tmp/itos-cc"
           fi
           echo "$RUNNER_TEMP/itos-cc" >> "$GITHUB_PATH"
       - name: Restore the timings
@@ -302,46 +308,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: ${{ steps.cache.outputs.enabled }}
-      - name: Install itos-cc
-        env:
-          VERSION: ${{ inputs.itos_cc_version }}
-        run: |
-          case "$RUNNER_OS-$RUNNER_ARCH" in
-            Linux-X64) target=linux-amd64; ext=tar.gz ;;
-            Linux-ARM64) target=linux-arm64; ext=tar.gz ;;
-            macOS-X64) target=darwin-amd64; ext=tar.gz ;;
-            macOS-ARM64) target=darwin-arm64; ext=tar.gz ;;
-            Windows-X64) target=windows-amd64; ext=zip ;;
-            *) echo "No itos-cc release for $RUNNER_OS $RUNNER_ARCH" >&2; exit 1 ;;
-          esac
-          case "$VERSION-$target" in
-            0.52.1-darwin-amd64) want=2db906266ee28ad013791ed5c6c63339747fc7475fcce9eb88547201c2b27a1d ;;
-            0.52.1-darwin-arm64) want=919a843364301da623ae9c648d91ba2a5032d60e8c109e3449bdc30ff29c6e7c ;;
-            0.52.1-linux-amd64) want=24d8728db687b4432f6cf12f62a3c419fc13588948811573c0c580cae32c66ae ;;
-            0.52.1-linux-arm64) want=82410061d6cf7e7e7be671a6abc838168c006c3b8bec4825da748a515addec9a ;;
-            0.52.1-windows-amd64) want=14263116071e8613ee0f65bcf22611bfd823d3da0162f19b0c624725117eb4f7 ;;
-            *) echo "go-ci.yml has no checksum for itos-cc $VERSION on $target" >&2; exit 1 ;;
-          esac
-          tmp=$RUNNER_TEMP
-          if [ "$RUNNER_OS" = Windows ]; then tmp=$(cygpath -u "$RUNNER_TEMP"); fi
-          archive="$tmp/itos-cc-$VERSION-$target.$ext"
-          curl -fsSL -o "$archive" "https://github.com/donvargax/itos-cc/releases/download/v$VERSION/itos-cc-$VERSION-$target.$ext"
-          if command -v sha256sum >/dev/null; then
-            got=$(sha256sum "$archive")
-          else
-            got=$(shasum -a 256 "$archive")
-          fi
-          if [ "${got%% *}" != "$want" ]; then
-            echo "itos-cc $VERSION $target: sha256 ${got%% *}, expected $want" >&2
-            exit 1
-          fi
-          mkdir -p "$tmp/itos-cc"
-          if [ "$ext" = zip ]; then
-            unzip -q "$archive" -d "$tmp/itos-cc"
-          else
-            tar -xzf "$archive" -C "$tmp/itos-cc"
-          fi
-          echo "$RUNNER_TEMP/itos-cc" >> "$GITHUB_PATH"
+      - *install_itos_cc
       # A unit job's command may chain go test calls, so -json reaches each through GOFLAGS. A
       # scenario job's command writes the Cucumber report itself, to the plan's path. The test's
       # own exit is the job's result: the report is read whatever it said, and a report that
@@ -372,7 +339,7 @@ jobs:
             if [ -f "$report" ]; then cp "$report" "$RUNNER_TEMP/go-test-json/$JOB_NAME.cucumber.json"; fi
           fi
           reported=0
-          itos-cc tests report "$report" --timings "$RUNNER_TEMP/job-timings.json" || reported=$?
+          itos-cc tests report "$report" || reported=$?
           if [ "$status" -ne 0 ]; then exit "$status"; fi
           exit "$reported"
       - name: Keep the test events
@@ -394,46 +361,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Install itos-cc
-        env:
-          VERSION: ${{ inputs.itos_cc_version }}
-        run: |
-          case "$RUNNER_OS-$RUNNER_ARCH" in
-            Linux-X64) target=linux-amd64; ext=tar.gz ;;
-            Linux-ARM64) target=linux-arm64; ext=tar.gz ;;
-            macOS-X64) target=darwin-amd64; ext=tar.gz ;;
-            macOS-ARM64) target=darwin-arm64; ext=tar.gz ;;
-            Windows-X64) target=windows-amd64; ext=zip ;;
-            *) echo "No itos-cc release for $RUNNER_OS $RUNNER_ARCH" >&2; exit 1 ;;
-          esac
-          case "$VERSION-$target" in
-            0.52.1-darwin-amd64) want=2db906266ee28ad013791ed5c6c63339747fc7475fcce9eb88547201c2b27a1d ;;
-            0.52.1-darwin-arm64) want=919a843364301da623ae9c648d91ba2a5032d60e8c109e3449bdc30ff29c6e7c ;;
-            0.52.1-linux-amd64) want=24d8728db687b4432f6cf12f62a3c419fc13588948811573c0c580cae32c66ae ;;
-            0.52.1-linux-arm64) want=82410061d6cf7e7e7be671a6abc838168c006c3b8bec4825da748a515addec9a ;;
-            0.52.1-windows-amd64) want=14263116071e8613ee0f65bcf22611bfd823d3da0162f19b0c624725117eb4f7 ;;
-            *) echo "go-ci.yml has no checksum for itos-cc $VERSION on $target" >&2; exit 1 ;;
-          esac
-          tmp=$RUNNER_TEMP
-          if [ "$RUNNER_OS" = Windows ]; then tmp=$(cygpath -u "$RUNNER_TEMP"); fi
-          archive="$tmp/itos-cc-$VERSION-$target.$ext"
-          curl -fsSL -o "$archive" "https://github.com/donvargax/itos-cc/releases/download/v$VERSION/itos-cc-$VERSION-$target.$ext"
-          if command -v sha256sum >/dev/null; then
-            got=$(sha256sum "$archive")
-          else
-            got=$(shasum -a 256 "$archive")
-          fi
-          if [ "${got%% *}" != "$want" ]; then
-            echo "itos-cc $VERSION $target: sha256 ${got%% *}, expected $want" >&2
-            exit 1
-          fi
-          mkdir -p "$tmp/itos-cc"
-          if [ "$ext" = zip ]; then
-            unzip -q "$archive" -d "$tmp/itos-cc"
-          else
-            tar -xzf "$archive" -C "$tmp/itos-cc"
-          fi
-          echo "$RUNNER_TEMP/itos-cc" >> "$GITHUB_PATH"
+      - *install_itos_cc
       - name: Restore the timings
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, as action.yml
         with:
