@@ -41,7 +41,8 @@ or domain is added; keep each to a few lines and say where to look, not what the
 
 - Start: `.github/workflows/go-ci.yml`, which installs a pinned `itos-cc` and runs what
   `itos-cc tests plan` selects, `.github/go-ci/itos-cc.sha256`, the one place that names the
-  itos-cc release it installs, and `features/smoke.yaml`, the smoke set that
-  `itos-cc tests smoke check` holds complete: one test of each package with unit tests.
+  itos-cc release it installs. The smoke set is marked where each test lives: the line
+  `//itos-cc:smoke` in the doc comment of one test of each package with unit tests, which
+  `itos-cc tests smoke check` holds complete.
 - Test: the workflow runs only in CI; `go tool actionlint` judges it. A change names more tests
   with a `Test: <package> <TestName>` commit trailer.
