@@ -114,7 +114,14 @@ jobs:
       # that package's tests with RAPID_SEED set to it.
       - name: Property tests
         if: ${{ !cancelled() }}
-        run: tools/bin/nightly-properties -json | tee "$RUNNER_TEMP/explore/properties.json" | tools/bin/pinned itos-cc tests report
+        run: |
+          status=0
+          tools/bin/nightly-properties -json > "$RUNNER_TEMP/explore/properties.json" || status=$?
+          # No package imports rapid: no events, nothing to report.
+          if [ -s "$RUNNER_TEMP/explore/properties.json" ]; then
+            tools/bin/pinned itos-cc tests report "$RUNNER_TEMP/explore/properties.json"
+          fi
+          exit "$status"
       # Each package outside the domain keeps 80% of its statements covered by the unit tests
       # and the scenarios, through the binary, together. A package under it is given a
       # test, never a lower floor. Before the mutation run, so that run's own failure cannot keep it

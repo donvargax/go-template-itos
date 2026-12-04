@@ -12,8 +12,9 @@
 #
 #   tools/bin/nightly-properties [go test flag ...]
 #
-# The arguments go to go test, which the nightly gives -json, so the report job can name the
-# failing property.
+# The arguments go to go test, which the nightly gives -json, so the red job can name the failing
+# property. What the script says itself goes to stderr, so stdout is go test's events alone, which
+# itos-cc tests report reads.
 set -eu
 
 packages=./internal/...
@@ -25,12 +26,12 @@ packages=./internal/...
 held=$(go list -f '{{.ImportPath}} {{join .TestImports " "}} {{join .XTestImports " "}}' $packages |
 	awk '{ for (i = 2; i <= NF; i++) if ($i == "pgregory.net/rapid") { print $1; break } }')
 if [ -z "$held" ]; then
-	echo "property tests: no package of cmd or internal imports rapid"
+	echo "property tests: no package of cmd or internal imports rapid" >&2
 	exit 0
 fi
 
 seed=$(($(od -An -N4 -tu4 /dev/urandom | tr -d ' ') + 1))
-echo "property tests: RAPID_SEED=$seed RAPID_CHECKS=1000"
+echo "property tests: RAPID_SEED=$seed RAPID_CHECKS=1000" >&2
 export RAPID_SEED=$seed RAPID_CHECKS=1000
 # shellcheck disable=SC2086 # one argument per package
 exec go test -count=1 "$@" $held
