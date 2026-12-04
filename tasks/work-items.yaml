@@ -1174,3 +1174,10 @@ items:
     status: done
     depends_on: []
     kind: task
+  - id: T-93
+    title: A range plan that escalates to the full suite runs it in full_shards jobs
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task

@@ -1779,3 +1779,21 @@
     upstream, and --ref <local-branch> is the explicit form. Merge down main into stack/go and
     go/cli as usual; each branch keeps its own itos.yaml, so each gets its own move. itos version,
     itos version --check and itos config check pass on each.
+- id: T-93
+  type: fix
+  title: A range plan that escalates to the full suite runs it in full_shards jobs
+  why: >
+    Issue #37. go-ci.yml passes --shards "$FULL_SHARDS" only on its --full path. When a push or pull
+    request changes go.mod, go.sum or .github/workflows/, itos-cc tests plan FROM TO escalates to
+    the full suite with the default of one shard, so the whole suite runs in one job and hits the
+    job's go test timeout, on the very pull request that adopts the shared workflows. Passing
+    --shards on every range plan is wrong too: itos-cc splits a small plan as well (with --shards 4,
+    the smoke set's 5 unit tests become 4 jobs). So the Plan step plans the range as today and, when
+    that plan's .full is true, plans the same range again with --shards "$FULL_SHARDS" and the same
+    timings and smoke flags, keeping the second plan. A range plan that does not escalate keeps its
+    jobs as today. The summary already prints the plan's reasons. ci.yml.project,
+    nightly.yml.project and the README's caller example then pin the stack/go commit that has the
+    fix, as T-90 did. Prove it with a pull request into stack/go carrying the change: it touches
+    .github/workflows/, so its plan escalates and its run shows full_shards test jobs.
+  done_when:
+    - run: sh -c 'test ! -f go.mod || test "$(grep -c -- "--shards \"\$FULL_SHARDS\"" .github/workflows/go-ci.yml)" -ge 2'
