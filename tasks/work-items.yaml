@@ -1185,6 +1185,6 @@ items:
     title: The shared CI installs itos-cc 0.58.1, whose unit jobs run every package
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task

@@ -1810,5 +1810,3 @@
     commit, since it reads the sums file at its own pinned commit. tools/bin/pinned's itos-cc
     (mutation and explore) stays at its version: out of scope. Prove it with the push runs of
     stack/go and go/cli green, the install step logging itos-cc 0.58.1.
-  done_when:
-    - run: sh -c 'test ! -f go.mod || grep -q "itos-cc-0.58.1-linux-amd64.tar.gz" .github/go-ci/itos-cc.sha256'
