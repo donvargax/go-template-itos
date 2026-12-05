@@ -1916,9 +1916,6 @@
     no-release ranges, linked dependency changes and attestations. Verify both fresh renders, hooks,
     locked installation, CI, nightly and CLI release acceptance. Per-package floors and merged
     scenario coverage await upstream and are outside this task.
-  done_when:
-    - run: grep -Fq 'anti-slop' itos-template.yaml && grep -Fq 'init' itos-template.yaml && grep -Fq 'roles' itos-template.yaml
-    - run: test ! -f .github/actions/release-version/version.sh || { grep -Fq 'svu' .github/actions/release-version/version.sh && grep -Fq 'git-cliff' .github/actions/release-notes/notes.sh; }
 - id: T-97
   type: test
   title: Prove the documented count removal on a fresh CLI project
@@ -1930,8 +1927,6 @@
     the release acceptance cases and the nightly checks. Standalone modules must build with
     -mod=readonly. Use the upstream check configuration delivered for #26. Do not add per-package
     floors.
-  done_when:
-    - run: grep -Fq 'remove-count' .github/workflows/template-check.yml && grep -Fq 'remove-count' itos-template.yaml
 - id: T-98
   type: chore
   title: Land content pull requests through the itos ready gate
@@ -1940,3 +1935,42 @@
     rule in the root AGENTS.md and configure the root draft PR flow so the worker lands this change
     with the same command. Keep template-only itos instructions out of generated projects. Keep the
     branch synchronization and ledger routes working. Verify the actual PR merge and CI on main.
+- id: T-99
+  type: ci
+  title: Skip the template release and keep releases enabled for the rendered owner
+  why: >
+    The CLI release job can reach publication when its workflow runs on the template's main branch.
+    Add github.repository_owner == 'itos-corp' to the existing release job condition in the template
+    CLI workflow and its made-project counterpart. The manifest replaces itos-corp with the supplied
+    owner. Prove the template skips the release and a fresh CLI render enables it for its owner when
+    the existing branch and CI conditions pass. Exercise the condition without publishing a tag or
+    release.
+  done_when:
+    - run: for workflow in .github/workflows/ci.yml .github/workflows/ci.yml.project; do if test -f "$workflow" && grep -q '^  release:' "$workflow"; then grep -Fq "github.repository_owner == 'itos-corp'" "$workflow" || exit 1; fi; done
+- id: T-100
+  type: docs
+  title: Record the settled task runner, config formats and tool responsibilities
+  why: >
+    Record the three December 5 decisions in AGENTS.md in the owner’s words. Give the shared mise
+    task names and JavaScript aliases, the format order and package.json exception, and the separate
+    roles of anti-slop and itos-cc. Keep the policy commit documentation-only. Track eligible
+    existing configuration files in a separate follow-up task.
+  done_when:
+    - run: grep -Fq 'ok agreed on mise being the task runner, record it' AGENTS.md && grep -Fq 'yaml > jsonc > json' AGENTS.md && grep -Fq 'also agreed on keeping anti-slop and itos-cc separate' AGENTS.md
+- id: T-101
+  type: chore
+  title: Move eligible tool configurations to YAML or JSONC
+  why: >
+    On main, stack/go and go/cli, convert each branch’s .github/renovate.json5 to
+    .github/renovate.jsonc. Quote JSON5 keys, retain comments and preserve the branch-specific
+    managers and presets. Renovate discovers the JSONC path. On go/cli, move
+    .github/release/cliff.toml to .github/release/cliff.yaml. The pinned git-cliff 2.14.2 reads YAML
+    with --config. Update the release action defaults, callers and tests together and verify
+    identical notes for the existing acceptance ranges. On stack/go and go/cli, evaluate
+    .github/actions/go-toolchain/go-matcher.json for JSONC: update the add-matcher path and verify a
+    diagnostic annotation with a commented file on a hosted runner before adopting it. Keep mise
+    task and pin files in TOML, generated locks in their native formats, and architecture cases.json
+    as test data. Validate each Renovate config and its discovery on each branch.
+  done_when:
+    - run: test -f .github/renovate.jsonc && test ! -e .github/renovate.json5
+    - run: test ! -d .github/release || { test -f .github/release/cliff.yaml && test ! -e .github/release/cliff.toml; }

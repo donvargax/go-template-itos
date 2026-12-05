@@ -141,7 +141,7 @@ jobs:
         run: |
           for branch in main stack/go; do
             sha=$(gh api "repos/$GH_REPO/branches/$branch" --jq .commit.sha)
-            latest=$(gh run list --workflow template-check.yml --branch "$branch" --commit "$sha" \
+            latest=$(gh run list --workflow template-check.yml --branch "$branch" --commit "$sha" --event push \
               --limit 1 --json databaseId,status,conclusion \
               --jq '.[] | "\(.databaseId) \(.status) \(.conclusion)"')
             if [ -z "$latest" ]; then

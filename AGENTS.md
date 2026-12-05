@@ -19,6 +19,19 @@ Rules for any configuration file a project owns are in `docs/CONFIG.md`.
 
 Do the work yourself and start no other agents.
 
+## Project tooling
+
+The project owner settled these rules on 2026-12-05.
+
+- “ok agreed on mise being the task runner, record it” — Use mise as the task entry point.
+  Define `test`, `lint`, `coverage` and `dev` as one-line tasks in `mise.toml` in every
+  project. In JavaScript projects, keep the scripts in `package.json` and have
+  the mise tasks call them. Do not add a Makefile, just or Task.
+- “yaml > jsonc > json” — Use YAML where the tool reads it, then JSONC where it accepts
+  comments, then JSON. Keep `package.json` in JSON.
+- “also agreed on keeping anti-slop and itos-cc separate” — itos-cc measures the code.
+  anti-slop configures projects and enforces rules. Its `init` command pins and configures itos-cc.
+
 ## Adding checks
 
 - Before proposing a check, try the closest rule in an upstream linter or maintained tool.
