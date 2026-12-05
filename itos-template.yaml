@@ -53,6 +53,8 @@ stacks:
       - [go, mod, tidy]
       - [mise, install, --locked]
     checks:
+      # The same rename the setup makes, so the checks see the LICENSE a release archives.
+      - [mv, LICENSE.project, LICENSE]
       - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project .github/workflows/nightly.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml && mv .github/workflows/nightly.yml.project .github/workflows/nightly.yml']
       - - sh
         - -c
