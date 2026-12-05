@@ -100,7 +100,7 @@ features:
       - [go, vet, ./...]
       - [go, mod, verify]
       - [go, mod, tidy, -diff]
-      - [sh, -c, 'mise -E release run licenses; status=$?; rm -rf "$PWD.licenses"; exit $status']
+      - [mise, -E, release, run, licenses]
       - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run --disable anti-slop,funlen,usetesting ./...']
       - [sh, -c, 'git update-ref refs/remotes/origin/main HEAD && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && mise run lint']
       - [mise, -E, release, exec, --, goreleaser, check]
