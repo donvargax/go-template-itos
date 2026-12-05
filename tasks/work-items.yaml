@@ -1259,3 +1259,24 @@ items:
       worked example other stack templates copy, and it shows the earlier model rather than these
       calls.
     refs: [https://github.com/donvargax/go-template-itos/issues/31]
+  - id: template-tools-upstream
+    title: The template's own programs under tools/ give way to upstream pins or commands in anti-slop or itos-cc
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      The person's call of 2026-11-29: no repository keeps its own copy of a generic tool. Each
+      program under tools/ is replaced by an upstream tool pinned through mise, moved into anti-slop
+      or itos-cc as a command, or kept only if it is truly specific to the repository. T-96 took the
+      programs out of renders, and tools/ is template_only, but stack/go and go/cli still keep
+      tools/ for the template's own CI: tools/architecture with tools/bin/architecture-check and its
+      fixtures (run by ci.yml, nightly.yml and go-architecture.yml), tools/bin/doc-caps, and on
+      go/cli tools/bin/scenario-list. The template is the worked example other stack templates copy,
+      so its own tree should show the same rule it ships. For each program, follow AGENTS.md's
+      search-upstream rule (T-95): name the closest upstream tool and the gap, such as go-arch-lint,
+      already pinned on stack/go, for the layout rules; or name the anti-slop or itos-cc command to
+      ask for; or record in one line why it stays. Remove what is replaced, with the workflows that
+      call it. Found 2026-12-05.
+    refs: [https://github.com/donvargax/go-template-itos/issues/26, https://github.com/donvargax/go-template-itos/issues/28]
