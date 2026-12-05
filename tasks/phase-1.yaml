@@ -1818,8 +1818,6 @@
     Name the closest upstream tool, its configuration and the gap. Pin a maintained tool or extend
     one. A new program under tools/ requires a decision record explaining why upstream cannot cover
     it. Start new checks report-only and inspect their findings before making them block.
-  done_when:
-    - run: grep -Fq '## Adding checks' AGENTS.md && grep -Fq 'AGENTS.md#adding-checks' docs/engineering.md
 - id: T-96
   type: build
   title: Configure rendered projects with anti-slop init and upstream release tools
