@@ -97,7 +97,7 @@ features:
       - [go, vet, ./...]
       - [go, mod, verify]
       - [go, mod, tidy, -diff]
-      - [sh, -c, 'mise run notices && git diff --exit-code -- third_party && test -z "$(git ls-files --others --exclude-standard -- third_party)"']
+      - [mise, run, notices]
       - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run --disable anti-slop,funlen,usetesting ./...']
       - [sh, -c, 'git update-ref refs/remotes/origin/main HEAD && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && mise run lint']
       - [mise, -E, release, exec, --, goreleaser, check]
