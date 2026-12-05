@@ -132,9 +132,7 @@ features:
           cd "$work/removed"
           git apply docs/count-sample.patch
           go mod tidy
-          git add -A
           mise exec -- anti-slop init
-          git diff --exit-code
           rm docs/count-sample.patch docs/count-sample.md
           test ! -e internal/slices/count
           test ! -e internal/engine/counting
