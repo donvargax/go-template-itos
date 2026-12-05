@@ -5,3 +5,6 @@
 
 # Mutation results the pinned itos-cc writes while a check runs; CI judges a fresh run.
 /.metrics/
+
+# go-licenses' copy of the dependencies' licenses (mise run notices), written for each release.
+/third_party/

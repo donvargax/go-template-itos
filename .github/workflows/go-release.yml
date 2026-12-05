@@ -123,6 +123,10 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # The licenses of the modules the binary links, which GoReleaser's archives carry.
+      - name: Licenses
+        if: steps.version.outputs.next != ''
+        run: mise run notices
       - name: GoReleaser
         if: steps.version.outputs.next != ''
         env:
