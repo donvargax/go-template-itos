@@ -7,6 +7,18 @@
 "github:orhun/git-cliff" = "2.14.2"
 "github:caarlos0/svu" = "3.4.4"
 
+# go-licenses saves the licenses of what the binary links, source files of some of them included.
+# init's own notices task writes them to third_party/licenses, inside the module, where go-arch-lint
+# finds the Go files unattached to any component and exits 1 on the next run, and anti-slop init
+# takes no folder to leave out. They go beside the checkout instead, to LICENSES_DIR, and the
+# archive takes them from there as third_party/licenses.
+[env]
+LICENSES_DIR = "{{ config_root }}.licenses"
+
+[tasks.licenses]
+description = "Save the licenses of the dependencies to LICENSES_DIR, outside the module"
+run = "GOROOT=$(go env GOROOT) go-licenses save ./... --save_path \"$LICENSES_DIR\" --force --ignore github.com/itos-corp/go-template-itos"
+
 [settings]
 lockfile = true
 locked = true

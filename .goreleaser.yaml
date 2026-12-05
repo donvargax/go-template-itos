@@ -49,9 +49,9 @@ archives:
         info: { owner: root, group: root, mode: 0644, mtime: "{{ .CommitDate }}" }
       - src: README.md
         info: { owner: root, group: root, mode: 0644, mtime: "{{ .CommitDate }}" }
-      # The licenses of the modules the binary links, written by go-licenses (mise run notices)
+      # The licenses of the modules the binary links, written by go-licenses (mise run licenses)
       # before the release and checked in CI: MIT, BSD and Apache ask them to travel with every copy.
-      - src: third_party/licenses/**
+      - src: "{{ .Env.LICENSES_DIR }}/**"
         dst: third_party/licenses
         strip_parent: false
         info: { owner: root, group: root, mode: 0644, mtime: "{{ .CommitDate }}" }

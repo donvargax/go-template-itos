@@ -54,7 +54,7 @@ jobs:
           mise run lint
       # go-licenses saves the licenses of the modules the project links, which every archive
       # ships; a dependency whose license it cannot find fails here, before a release does.
-      - run: mise run notices
+      - run: mise run licenses
       # The release's config, kos section included, stays valid while the image is off.
       - run: mise exec -- goreleaser check
       - run: tools/bin/architecture-check

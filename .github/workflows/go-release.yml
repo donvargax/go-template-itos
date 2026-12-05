@@ -126,7 +126,7 @@ jobs:
       # The licenses of the modules the binary links, which GoReleaser's archives carry.
       - name: Licenses
         if: steps.version.outputs.next != ''
-        run: mise run notices
+        run: mise run licenses
       - name: GoReleaser
         if: steps.version.outputs.next != ''
         env:
