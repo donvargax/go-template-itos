@@ -36,7 +36,7 @@ An arrow is an import the rules allow. Every arrow not drawn is refused.
   It is the one place that knows them all, and with `internal/cli` and a slice's `command`
   package the only importer of kong.
 - **Default-deny rules hold each arrow.** `.golangci.yml` gives each package a role by its path
-  and refuses Go code under `internal` that has none. `tools/bin/architecture-check` holds what
+  and refuses Go code under `internal` that has none. the shared `go-architecture.yml` holds what
   import prefixes cannot say: an engine's domain imports no adapter, no slice imports another,
   only `cmd` imports a slice from outside the slices, and test support is never linked into the
   binary. Fixtures in `tools/testdata/architecture/cases.json` prove each rule refuses what it

@@ -73,12 +73,10 @@ go test ./features -count=1 -godog.tags=@ID-CLI-07 -godog.format=cucumber:report
 go test ./features -count=1 -shard=1/3               # the first of three shares of them
 go test ./features -count=1 -timings=timings.txt     # where the run spent its time
 GOCOVERDIR=$d go test ./features -count=1            # built with -cover, its coverage in $d
-tools/bin/scenario-list                              # the live scenarios
 ```
 
 `-scenarios`, `-shard=i/n` and `-timings=<file>` work under both drivers. A scenario belongs to
-the share its file, name and steps hash to, so every job agrees on the shares. `scenario-list`
-prints each live scenario's ID, file and drivers (`both`, or `binary`).
+the share its file, name and steps hash to, so every job agrees on the shares.
 
 `-scenarios` takes a regular expression over each tag, `@` included. It exists because godog's
 own tag filter takes exact tags joined by commas. One that matches no tag fails the run, so a selection never passes by

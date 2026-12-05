@@ -1,0 +1,144 @@
+name: Go nightly explore
+
+# The shared exploring job of the nightly: any repository calls it from its own nightly.yml, pinned
+# to a commit SHA, as it calls go-ci.yml. It runs on Linux, each step after whatever the others
+# said, so one night shows every failure: the race detector, each Fuzz target for a minute, the
+# property tests (every test of a package that imports rapid) under a seed drawn for the night and
+# printed, the coverage report, and a mutation run over the whole of cmd and internal, or internal
+# alone where there is no cmd. It keeps go test's events and the failed fuzz inputs as the artifact
+# go-test-json-explore, which go-nightly-red.yml reads.
+#
+# The caller's mise pins (itos-cc, in mise.project.toml) and its go.mod are what runs; the glue
+# here, which the copied tools/bin/nightly-fuzz and nightly-properties held, is kept once, in the
+# template. github.* is the caller's. The caller grants `contents: read` and gives go_test_env the
+# variables its scenarios need (the binary driver's, say).
+on:
+  workflow_call:
+    inputs:
+      go_test_env:
+        description: KEY=VALUE lines set for every step, one variable to a line.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      MISE_ENV: project
+    defaults:
+      run:
+        shell: bash # with pipefail: a failing go test is a failing step, not the report's status
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/go-toolchain
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.10.22
+          install_args: --locked
+      # The caller's text reaches a step only through env, never through an expression in run.
+      - name: Set the caller's test environment
+        env:
+          GO_TEST_ENV: ${{ inputs.go_test_env }}
+        run: |
+          printf '%s\n' "$GO_TEST_ENV" | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' >> "$GITHUB_ENV" || true
+          paths=internal
+          [ ! -d cmd ] || paths="cmd internal"
+          echo "EXPLORE_PATHS=$paths" >> "$GITHUB_ENV"
+      # The folder the nightly red job reads: go test's events, and the fuzz inputs that failed.
+      - name: Make the results folder
+        run: |
+          mkdir -p "$RUNNER_TEMP/explore"
+          # itos-cc's runs build with Go offline, so the modules are fetched first.
+          go mod download
+      - name: Race detector
+        if: ${{ !cancelled() }}
+        run: |
+          packages=$(for p in $EXPLORE_PATHS; do printf './%s/... ' "$p"; done)
+          # shellcheck disable=SC2086 # one argument per package
+          go test -race -json -count=1 $packages | tee "$RUNNER_TEMP/explore/race.json" | mise exec -- itos-cc tests report
+      # Every Fuzz* function go test -list finds, each alone for a minute: go test only replays a
+      # target's seeds, and this is where the fuzzer explores. A failing input is printed with its
+      # bytes and how to keep it, and named in the issue; the step fails once every target has run.
+      - name: Fuzz targets
+        if: ${{ !cancelled() }}
+        env:
+          NIGHTLY_FINDINGS: ${{ runner.temp }}/explore/findings.txt
+        run: |
+          module=$(awk '$1 == "module" { print $2; exit }' go.mod)
+          packages=$(for p in $EXPLORE_PATHS; do printf './%s/... ' "$p"; done)
+          # shellcheck disable=SC2086 # one argument per package
+          list=$(go test -list '^Fuzz' $packages) || { printf '%s\n' "$list"; exit 1; }
+          targets=$(printf '%s\n' "$list" | awk '/^Fuzz/ { t[n++] = $1 } /^ok[ \t]/ { for (i = 0; i < n; i++) print $2, t[i]; n = 0 }')
+          if [ -z "$targets" ]; then echo "fuzz: no Fuzz target under $EXPLORE_PATHS"; exit 0; fi
+          failed=0
+          while read -r pkg target; do
+            echo "fuzz: $pkg $target for 60s"
+            log=$(mktemp)
+            if go test "$pkg" -run '^$' -fuzz "^$target\$" -fuzztime 60s >"$log" 2>&1; then
+              cat "$log"
+            else
+              failed=1
+              cat "$log"
+              dir=${pkg#"$module"/}
+              sed -n 's/^[[:space:]]*Failing input written to //p' "$log" | tr -d '\r' | while read -r path; do
+                echo "fuzz input: $dir/$path"
+                cat "$dir/$path" || true
+                echo "to keep it as a regression, commit that file at that path: go test replays it in every run"
+                echo "fuzz input: $dir/$path" >>"$NIGHTLY_FINDINGS"
+              done
+            fi
+            rm -f "$log"
+          done <<EOT
+          $targets
+          EOT
+          exit $failed
+      # The packages whose tests import rapid, with a seed drawn for the run and a thousand checks
+      # for each property. A push runs them with RAPID_CHECKS=1; this is where they explore. To
+      # reproduce a failure, run that package's tests with RAPID_SEED set to the printed seed.
+      - name: Property tests
+        if: ${{ !cancelled() }}
+        run: |
+          packages=$(for p in $EXPLORE_PATHS; do printf './%s/... ' "$p"; done)
+          # shellcheck disable=SC2086 # one argument per package
+          held=$(go list -f '{{.ImportPath}} {{join .TestImports " "}} {{join .XTestImports " "}}' $packages |
+            awk '{ for (i = 2; i <= NF; i++) if ($i == "pgregory.net/rapid") { print $1; break } }')
+          if [ -z "$held" ]; then echo "property tests: no package of $EXPLORE_PATHS imports rapid"; exit 0; fi
+          seed=$(($(od -An -N4 -tu4 /dev/urandom | tr -d ' ') + 1))
+          echo "property tests: RAPID_SEED=$seed RAPID_CHECKS=1000"
+          export RAPID_SEED=$seed RAPID_CHECKS=1000
+          status=0
+          # shellcheck disable=SC2086 # one argument per package
+          go test -count=1 -json $held > "$RUNNER_TEMP/explore/properties.json" || status=$?
+          if [ -s "$RUNNER_TEMP/explore/properties.json" ]; then
+            mise exec -- itos-cc tests report "$RUNNER_TEMP/explore/properties.json"
+          fi
+          exit "$status"
+      # Each package's coverage, printed. A floor per package waits for upstream support.
+      - name: Coverage
+        if: ${{ !cancelled() }}
+        run: mise run coverage
+      # The whole of the paths, with no cache and no count: every site is judged, with every test
+      # (the scenarios reach cmd only so). --report-only: a survivor or an uncovered line is
+      # reported for a later review and does not fail the step; a baseline, preparation, trial or
+      # coverage failure still does.
+      - name: Mutation
+        if: ${{ !cancelled() }}
+        run: |
+          flags=
+          [ ! -d cmd ] || flags=--all-tests
+          # shellcheck disable=SC2086 # flags is one word or none, the paths are words
+          mise exec -- itos-cc mutation run --report-only $flags $EXPLORE_PATHS
+      - name: Keep the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-test-json-explore
+          path: ${{ runner.temp }}/explore
+          if-no-files-found: ignore
+          retention-days: 3

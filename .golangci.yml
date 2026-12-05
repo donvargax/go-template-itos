@@ -78,10 +78,10 @@ linters:
     # module's paths and decision 11. A shared domain is an engine,
     # internal/engine/<name>/{domain,port,port/porttest,<adapter>}. Go code
     # under internal that no role names is refused, and the domain and port
-    # import only what their exact lists name. The graph check, tools/architecture
-    # (tools/bin/architecture-check), resolves the owner and layer arrows that
-    # depguard's import prefixes cannot express, and its fixtures prove these
-    # rules refuse what they should. The template's own bans on mocks and
+    # import only what their exact lists name. The graph check
+    # (go-architecture.yml), resolves the owner and layer arrows that
+    # depguard's import prefixes cannot express, and the template's
+    # fixtures prove these rules refuse what they should. The template's own bans on mocks and
     # rapid follow.
     depguard:
       rules:

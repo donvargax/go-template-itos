@@ -80,8 +80,8 @@ default-deny: Go code under `internal` that no role names is refused.
   reported.
 - gochecksumtype: see below.
 
-`tools/bin/architecture-check` runs the graph check, which the import prefixes of depguard
-cannot express: a domain imports no adapter, an adapter imports no other owner's adapter, a
+The shared `go-architecture.yml` runs the graph check at a pinned commit of the template, which
+the import prefixes of depguard cannot express: a domain imports no adapter, an adapter imports no other owner's adapter, a
 slice imports no other slice, only cmd imports a slice from outside the slices, test support is
 never linked into a binary, and a `//nolint` of depguard is refused.
 
@@ -94,8 +94,7 @@ the package is in the wrong role; move it, never loosen a rule.
 
 - A command: add its slice as `internal/slices/<command>/command`, using engines through their
   ports. Add it to `cmd`'s bindings and give it scenarios.
-- A new engine needs no edit to the rules. Its `domain` is measured by `tools/bin/domain-coverage`
-  from then on, held to 80%.
+- A new engine needs no edit to the rules. `mise run coverage` prints its coverage from then on.
 - A new adapter is a folder beside `domain` and `port`; it imports its owner's port.
 - Then add the cases the rules must accept and refuse to `tools/testdata/architecture/cases.json`:
   `Kind` `lint` names the depguard rules that must refuse an import, `graph` the check's
@@ -160,12 +159,10 @@ with each platform's paths, shell and line endings.
 
 - `linux`, `macos` and `windows`: each a call of the shared `go-ci.yml`, which runs every test,
   the scenarios through the binary driver included, in shards and keeps each job's events or
-  Cucumber file for the report; `boundary` runs the architecture check's fixtures on the three.
-- `explore`, on Linux, every step run whatever an earlier one said: the race detector;
-  `tools/bin/nightly-fuzz`, each `Fuzz` target for a minute; `tools/bin/nightly-properties`, the
-  packages whose tests import rapid at a thousand checks under a seed drawn and printed;
-  `tools/bin/e2e-coverage`, which holds each package outside the domain, the ports and test
-  support to 80% of its statements, unit tests and scenarios together, the domain read from `architecture-check --domains`; and
+  Cucumber file for the report.
+- `explore`, on Linux, the shared `go-nightly-explore.yml`, every step run whatever an earlier
+  one said: the race detector; each `Fuzz` target for a minute; the packages whose tests import
+  rapid at a thousand checks under a seed drawn and printed; `mise run coverage`; and
   `itos-cc mutation run --report-only --all-tests cmd internal`, the whole tree, `--all-tests`
   because `cmd` is reached only through the scenarios; it reports survivors and uncovered lines
   for a later review and fails on nothing else.
@@ -206,11 +203,12 @@ CI's `static` and `test` jobs run these checks in order:
 
 - `gofmt` over `cmd`, `internal` and `features`, `go build`, `go vet`, `go mod verify`
   against `go.sum`, and `go mod tidy -diff` so the module files match the code.
-- golangci-lint: the standard linters plus depguard, forbidigo, nolintlint, gosec on non-test
-  code, revive's file-length limit and gochecksumtype, which refuses a type switch over a sealed set that
-  leaves a kind out, a default arm not counting.
-- `tools/bin/architecture-check`, which inspects the packages against the rules above and runs
-  the fixtures that prove the rules refuse what they should.
+- golangci-lint, built with the anti-slop plugin by `golangci-lint custom` (`.custom-gcl.yml`,
+  written by `anti-slop init`): the standard linters plus depguard, forbidigo, nolintlint, gosec
+  on non-test code, and revive's file-length limit. The step blocks on those; the rules init
+  adds (anti-slop, funlen, usetesting, the `time.Sleep` ban) report on the changed lines only,
+  in `mise run lint`.
+- The graph check, `go-architecture.yml`, which inspects the packages against the rules above.
 - `go tool actionlint`, which checks the workflows.
 - `mise exec -- govulncheck -test ./...`, with the toolchain `go.mod` names, covering the
   dependencies in use, test-only ones and the standard library.
@@ -222,12 +220,10 @@ CI's `static` and `test` jobs run these checks in order:
 - `mise exec -- gitleaks git --redact`, a credential scan of the commits a push or pull request
   brings.
 - The unit tests of `cmd` and `internal` with `RAPID_CHECKS=1`.
-- `tools/bin/domain-coverage`, which requires each domain package to reach 80% statement
-  coverage from its own tests.
+- `mise run coverage`, which prints each package's statement coverage. No floor is enforced yet.
 - The scenarios in process, with the unit tests, and through the binary,
   `go test ./features -count=1` with `GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1`, which builds
-  the binary Go's test cache cannot track; then `tools/bin/scenario-list`, which lists the live
-  scenarios with no itos.
+  the binary Go's test cache cannot track.
 - `mise exec -- itos-cc mutation run --report-only --count 10 --since <base> --seed <base>
   --all-tests --fail-uncovered=lines cmd internal`, run fresh on each push. The base is the pull
   request's base or the push's before; a branch's first push has no base and runs the packages

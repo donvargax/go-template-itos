@@ -2161,7 +2161,7 @@
     scenario coverage await upstream and are outside this task.
   done_when:
     - run: grep -Fq 'anti-slop' itos-template.yaml && grep -Fq 'init' itos-template.yaml && grep -Fq 'roles' itos-template.yaml
-    - run: test ! -f .github/workflows/release.yml || { grep -Fq 'svu' .github/workflows/release.yml && grep -Fq 'git-cliff' .github/workflows/release.yml; }
+    - run: test ! -f .github/actions/release-version/version.sh || { grep -Fq 'svu' .github/actions/release-version/version.sh && grep -Fq 'git-cliff' .github/actions/release-notes/notes.sh; }
 - id: T-97
   type: test
   title: Prove the documented count removal on a fresh CLI project
