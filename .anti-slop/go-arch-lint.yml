@@ -1,0 +1,36 @@
+# Written by anti-slop init from the roles in anti-slop.yaml. Edit them there.
+version: 3
+workdir: .
+allow:
+  depOnAnyVendor: true
+exclude:
+  - ".anti-slop"
+components:
+  "role-domain":
+    in:
+      - "internal/engine/counting/domain"
+      - "internal/engine/counting/port"
+  "role-adapters":
+    in:
+      - "internal/engine/counting/disk"
+  "unassigned":
+    in:
+      - "internal/engine/counting/port/porttest"
+      - "tools/architecture"
+      - "tools/architecture/check"
+      - "tools/bin/pre-push-check"
+      - "tools/pinned"
+      - "tools/testdata/architecture"
+deps:
+  "role-domain":
+    mayDependOn:
+      - "role-domain"
+      - "role-adapters"
+      - "unassigned"
+  "role-adapters":
+    mayDependOn:
+      - "role-domain"
+      - "role-adapters"
+      - "unassigned"
+  "unassigned":
+    anyProjectDeps: true

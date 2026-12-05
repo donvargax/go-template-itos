@@ -1,8 +1,11 @@
 # Upgrading
 
 Read the current branch's configuration and tool comments before moving a pin. Preserve verified
-checksums when upgrading the tools fetched by `tools/bin/pinned`; never update only a version
-beside stale hashes.
+checksums when upgrading the tools mise installs; never update only a version beside a stale
+lock. `mise.toml` and `mise.lock` belong to `anti-slop init`; move those pins by upgrading
+anti-slop and running init again. The project's own pins are in `mise.project.toml`: edit a
+version, run `MISE_ENV=project mise lock`, restore `mise.lock` from git, and commit
+`mise.project.lock`.
 
 Go dependencies are locked in go.mod/go.sum. Use the project's gates to check module
 verification and tidy-diff, and review code and vulnerability results before an update lands.
@@ -15,11 +18,10 @@ toolchain line as soon as CI passes on its pull request, since its standard libr
 security patches. Renovate reads `.github/renovate.json5` from `main`, so its requests follow
 that file's managers, land through rebased pull requests and are judged by the project's own CI.
 
-Renovate also tracks the versions pinned in `tools/bin/pinned`, from the `# renovate: depName=`
-line above each `version=`. It cannot read a release's checksums, so a bumped version beside the
-old checksums fails the pull request's CI and never lands. To land it, check out the pull
-request's branch, refresh that tool's checksums and asset ID from the release, commit them there
-and push. CI then runs again on the same pull request.
+Renovate reads the mise files too. It cannot refresh a lock, so a bumped version beside the old
+lock fails the pull request's CI and never lands. To land it, check out the pull request's
+branch, run `MISE_ENV=project mise lock`, restore `mise.lock` from git, commit and push. CI then
+runs again on the same pull request.
 
 The committed file alone does not make Renovate run: install the Renovate App on the repository
 and see a pull request open before counting on it. The file cannot prove the App is installed.

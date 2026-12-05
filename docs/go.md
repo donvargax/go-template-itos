@@ -69,7 +69,7 @@ never loosen a rule.
 - A new adapter is a folder beside `domain` and `port`; it imports its engine's port.
 - Then add the cases the rules must accept and refuse to `tools/testdata/architecture/cases.json`:
   `Kind` `lint` names the depguard rules that must refuse an import, `graph` the check's
-  violation, and `allow` an arrow both must accept. The check runs the pinned linter and itself
+  violation, and `allow` an arrow both must accept. The check runs the linter mise pins and itself
   over each case in a module of its own, so a rule that stops matching fails there instead of
   passing silently.
 
@@ -141,19 +141,24 @@ CI's `static` and `test` jobs run these checks in order:
 
 - `gofmt`, `go build`, `go vet`, `go mod verify` against `go.sum`, and `go mod tidy -diff`
   so the module files match the code.
-- golangci-lint: the standard linters plus depguard, forbidigo, nolintlint, gosec on non-test
-  code, and revive's file-length limit.
+- golangci-lint, built with the anti-slop plugin by `golangci-lint custom` (`.custom-gcl.yml`,
+  written by `anti-slop init`): the standard linters plus depguard, forbidigo, nolintlint, gosec
+  on non-test code, and revive's file-length limit. The step blocks on those; the rules init
+  adds (anti-slop, funlen, usetesting, the `time.Sleep` ban) report on the changed lines only,
+  in `mise run lint`.
 - `tools/bin/architecture-check`, which inspects the packages against the rules above and runs
   the fixtures that prove the rules refuse what they should.
 - `go tool actionlint`, which checks the workflows.
-- `tools/bin/govulncheck`, which runs `go tool govulncheck -test ./...` with the toolchain
-  `go.mod` names, covering the dependencies in use, test-only ones and the standard library.
-- `tools/bin/pinned gitleaks git --redact`, a credential scan of the commits a push or pull
-  request brings.
+- `mise exec -- govulncheck ./...`, with the toolchain `go.mod` names, covering the dependencies
+  in use and the standard library.
+- Git's config-based hooks from `.anti-slop/hooks.gitconfig`: `git hook run pre-push` and
+  `pre-commit` against a staged file that gofmt would change.
+- `mise exec -- gitleaks git --redact`, a credential scan of the commits a push or pull request
+  brings.
 - The tests with `RAPID_CHECKS=1`.
 - `tools/bin/domain-coverage`, which requires each domain package to reach 80% statement
   coverage from its own tests.
-- `tools/bin/pinned itos-cc mutation run --report-only --count 10 --since <base> --seed <base>
+- `mise exec -- itos-cc mutation run --report-only --count 10 --since <base> --seed <base>
   --fail-uncovered=lines internal`, run fresh on each push. The base is the pull request's base
   or the push's before; a branch's first push has no base and runs the packages with no
   `--since` and no `--fail-uncovered`, seeded by the head. The run is report-only: a surviving
@@ -163,9 +168,13 @@ CI's `static` and `test` jobs run these checks in order:
 
 Tools are pinned:
 
-- The Go toolchain is pinned in `go.mod`, and govulncheck is a `tool` dependency there.
-- `tools/bin/pinned` fetches golangci-lint, itos-cc and gitleaks at fixed versions and
-  checks each against its release's own SHA-256.
+- The Go toolchain is pinned in `go.mod`; actionlint is a `tool` dependency there.
+- `mise.toml` and `mise.lock` pin golangci-lint, govulncheck, gitleaks and the rest of what
+  `anti-slop init` configures, with a checksum per platform. `mise.project.toml` and
+  `mise.project.lock` pin what the project adds (itos-cc); select them with `MISE_ENV=project`.
+  `anti-slop init` rewrites `mise.toml` and `mise.lock` and refuses a lock it did not write, so
+  the project's pins stay in their own file. After editing `mise.project.toml`, run
+  `MISE_ENV=project mise lock`, then restore `mise.lock` from git.
 - Workflow actions are pinned by digest.
 
 `docs/upgrading.md` says how to move any of these pins.

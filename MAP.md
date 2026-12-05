@@ -20,8 +20,9 @@ test command. Add an entry for each slice or domain; say where to look, not what
 
 ## Pinned tools
 
-- Start: `tools/bin/pinned`, the launcher gates run scanners and linters through.
-- Test: `go test ./tools/pinned/...`, against a local release server.
+- Start: `mise.toml` and `mise.lock` (`anti-slop init` writes them) and `mise.project.toml`,
+  the pins gates run scanners and linters through.
+- Test: `mise install --locked` and `MISE_ENV=project mise install --locked`.
 
 ## Nightly
 

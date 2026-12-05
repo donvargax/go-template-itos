@@ -12,7 +12,7 @@ upstream identities, licenses and notices. Go's vulnerability scan examines used
 including test dependencies and the standard library. Mutation proof and its CI sample judge
 recorded behavior; these controls do not isolate untrusted programs.
 
-gitleaks is pinned in `tools/bin/pinned`, but the project's own CI runs no standing credential
+gitleaks is pinned in `mise.toml`, but the project's own CI runs no standing credential
 scan.
 
 A template's own check commands can execute programs; run them only in an environment

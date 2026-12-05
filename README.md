@@ -21,7 +21,7 @@ go build ./...
 go test ./...
 ```
 
-Its other gates are formatting, vet, golangci-lint, the architecture check,
+Its other gates are formatting, vet, golangci-lint (with the anti-slop plugin), the architecture check,
 govulncheck, domain coverage of at least 80 percent and a fresh, report-only mutation run over the pushed
 commits (survivors are reported, never fail the push); [docs/go.md](docs/go.md) describes each. `.github/workflows/ci.yml` runs them.
 
@@ -123,33 +123,17 @@ GitHub CLI).
 
 A clone runs the hooks it declares in its own `.git/config`, so a fresh clone has none until it
 declares them, and every worktree of the clone runs what the clone declares. Git 2.54 or later
-runs hooks declared in config. The project has two, each a few lines of `sh`:
+runs hooks declared in config. `anti-slop init` writes them to
+[`.anti-slop/hooks.gitconfig`](.anti-slop/hooks.gitconfig) and includes that file from the clone's
+config once; running `mise exec -- anti-slop init` again in a fresh clone does it again. There are two:
 
-- [`tools/hooks/pre-commit`](tools/hooks/pre-commit) runs gofmt over the staged version of each
-  Go file a commit adds, copies, modifies or renames, and names each one gofmt would change. It
-  reads the index, not the working tree, so it refuses an unformatted staged file whose working
-  copy was fixed later and accepts a formatted one with unstaged edits beside it. It formats
-  nothing, stages nothing and skips deleted files; a commit with no staged Go file runs no gofmt.
-- [`tools/hooks/pre-push`](tools/hooks/pre-push) refuses a push, with vet's output, when
-  `go vet ./...` fails: vet compiles every package and its tests. A plain `git push` pushes
-  HEAD, and the hook vets the checked-out tree, which is HEAD's only when the tree is clean; when
-  it is not, the hook says so.
+- `anti-slop-pre-commit` runs gofmt over the staged Go files, writing the file back when it has no
+  unstaged edits and refusing it when it has, then scans the staged changes with gitleaks.
+- `anti-slop-pre-push` runs `go vet ./...`.
 
-Declare both once in each clone, from the top of the working tree:
-
-```sh
-git config hook.go-template-itos-pre-commit.event pre-commit
-git config hook.go-template-itos-pre-commit.command tools/hooks/pre-commit
-git config hook.go-template-itos-pre-push.event pre-push
-git config hook.go-template-itos-pre-push.command tools/hooks/pre-push
-```
-
-`git hook list pre-commit` and `git hook list pre-push` name what a clone runs.
-`tools/bin/pre-commit-check` and `go run ./tools/bin/pre-push-check` prove the hooks: each builds
-a scratch repository (the second with a local bare remote), declares the hook as above and makes
-real commits or pushes, accepted and refused. CI runs both. Neither proves another clone has
-declared the hooks; that clone's `git config` does. golangci-lint, govulncheck and the tests
-stay in CI only.
+`git hook list pre-commit` and `git hook list pre-push` name what a clone runs. CI's static job
+runs `git hook run pre-push` and `git hook run pre-commit` against a staged file that gofmt would
+change, so a change that breaks them fails there.
 
 ## Working here
 

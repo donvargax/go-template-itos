@@ -60,7 +60,7 @@ Do the work yourself and start no other agents.
   join words and is not additive.
 - Treat every input as hostile: a file, a flag, an environment variable, a path or a checkout.
 - No credentials in fixtures, logs or committed files. Go vulnerability checks are not
-  credential scans; the pinned gitleaks is, `tools/bin/pinned gitleaks dir . --redact`.
+  credential scans; the pinned gitleaks is, `mise exec -- gitleaks dir . --redact`.
 - Preserve third-party license notices, `CONTRIBUTORS.md` and the comments naming where
   harvested code came from. The project's license does not change its dependencies' licenses.
 

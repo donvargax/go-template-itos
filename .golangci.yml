@@ -7,6 +7,12 @@ linters:
     - gosec
     - nolintlint
     - revive
+    # anti-slop init: managed by init, which updates it on a later run. Delete this line to make it yours.
+    - anti-slop
+    # anti-slop init: managed by init, which updates it on a later run. Delete this line to make it yours.
+    - funlen
+    # anti-slop init: managed by init, which updates it on a later run. Delete this line to make it yours.
+    - usetesting
   settings:
     # forbidigo refuses identifiers, each pattern naming the decision it holds.
     # Patterns and comments are taken from
@@ -48,6 +54,10 @@ linters:
         # meets a case it must panic on. Tests are left out (below).
         - pattern: ^panic$
           msg: "a bug exits 70, never as a panic (itos-template's docs/CLI.md rule 31): return an error, or take a value checked at its edge"
+        # anti-slop init: managed by init, which updates it on a later run. Delete this line to make it yours.
+        - pattern: ^time\.Sleep$
+          pkg: ^time$
+          msg: Wait for the operation to signal readiness instead of sleeping.
     # An exception is one finding, excepted on its line with the linter it
     # silences named and why; one that silences nothing is reported, so an
     # exception goes when its finding does. Taken from itos-template.
@@ -200,6 +210,23 @@ linters:
             - max: 600
               skipComments: true
               skipBlankLines: true
+    # anti-slop init: managed by init, which updates it on a later run. Delete this line to make it yours.
+    custom:
+      anti-slop:
+        type: module
+        description: Anti-slop Go analyzers
+    # anti-slop init: managed by init, which updates it on a later run. Delete this line to make it yours.
+    funlen:
+      lines: 70
+      statements: -1
+      ignore-comments: false
+    # anti-slop init: managed by init, which updates it on a later run. Delete this line to make it yours.
+    usetesting:
+      os-chdir: true
+      os-create-temp: true
+      os-mkdir-temp: true
+      os-setenv: true
+      os-temp-dir: true
   exclusions:
     rules:
       - path: _test\.go$
@@ -215,6 +242,17 @@ linters:
       - path: ^tools/
         linters: [forbidigo]
         text: os\.Exit|fmt\.Print
+      # anti-slop init: managed by init, which updates it on a later run. Delete this line to make it yours.
+      - path-except: '_test\.go$'
+        linters: [forbidigo]
+      # anti-slop init: managed by init, which updates it on a later run. Delete this line to make it yours.
+      - path: '_test\.go$'
+        linters: [funlen]
 formatters:
   enable:
     - gofmt
+# anti-slop init: managed by init, which updates it on a later run. Delete this line to make it yours.
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false
