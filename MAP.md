@@ -26,8 +26,8 @@ test command. Add an entry for each slice or domain; say where to look, not what
 - Scenarios: `features/*.feature`, steps in `features/steps.go`, run by `cmd`'s
   `scenarios_test.go` and `features/features_test.go`.
 - Test: `go test ./cmd/... ./internal/... ./features -count=1`
-- Removing the sample: `docs/count-sample.md`, run by `tools/bin/remove-count` from
-  `tools/count-sample.patch`; Template check runs it on a render.
+- Removing the sample: `docs/count-sample.md`, applying `tools/count-sample.patch`;
+  Template check runs those steps on a render.
 
 ## Release
 

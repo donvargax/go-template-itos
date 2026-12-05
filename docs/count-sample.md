@@ -10,37 +10,37 @@ and remove it before your first command so no one maintains a sample.
 From a clean checkout, run
 
 ```sh
-tools/bin/remove-count
+git apply tools/count-sample.patch
+go mod tidy
+rm tools/count-sample.patch docs/count-sample.md
 ```
 
-and read `git status` and `git diff`. It does these things, in this order:
+and read `git status` and `git diff`. The patch names every file it touches, and deletes only
+the sample's own tracked files, so anything you added beside them stays. It:
 
-1. Applies `tools/count-sample.patch`, which edits the files that name the sample: `cmd` (the
-   command and its adapters), its tests, `features/steps.go`, `features/cli.feature`,
-   `features/completion.feature`, `features/README.md`, `.golangci.yml` and `itos-cc.yaml`,
-   and the `README.md`, `AGENTS.md`, `MAP.md` and `docs` text about it.
-2. Deletes `internal/slices/count`, `internal/engine/counting` and `features/count.feature`.
-3. Runs `go mod tidy`, which drops `pgregory.net/rapid` while nothing imports it.
-4. Deletes the patch, this guide and the script.
+1. Edits the files that name the sample: `cmd` (the command and its adapters), its tests,
+   `features/steps.go`, `features/cli.feature`, `features/completion.feature`,
+   `features/README.md` and `itos-cc.yaml`, and the `README.md`, `AGENTS.md`, `MAP.md` and `docs`
+   text about it.
+2. Deletes the files of `internal/slices/count`, `internal/engine/counting` and
+   `features/count.feature`.
 
-The patch applies to the project as it was made. If you changed one of those files, it is
-refused before anything is touched and these steps are what to do by hand.
+`go mod tidy` then drops `pgregory.net/rapid` while nothing imports it, and the last line deletes
+the patch and this guide. If you changed one of the files the patch names, `git apply` refuses
+the whole patch before it touches anything; make its changes by hand, as the patch shows them.
 
 ## What is left
 
 `version`, `completion` and the hidden `__complete` command, with every scenario of
 `features/cli.feature` and `features/completion.feature` that is not about `count`: the
 interrupt scenarios `ID-CLI-14` and `ID-CLI-15` and `ID-COMPL-03` ask for `count` by name, so
-they go with it. The domain and slice rules in `.golangci.yml` and `tools/bin/architecture-check`
-stay: the first engine or slice you add is held by them, and with no domain package
-`tools/bin/domain-coverage` and `tools/bin/e2e-coverage` have nothing to measure and succeed.
+they go with it. The import rules in `.golangci.yml` stay: the first engine or slice you add is held by them.
 
 ## Check it
 
 ```sh
 go build ./... && go vet ./... && go mod tidy -diff
 go test -mod=readonly -count=1 ./cmd/... ./internal/... ./features
-tools/bin/architecture-check
 ```
 
 Add your own command as `docs/architecture/08-crosscutting-concepts.md` describes, with its
