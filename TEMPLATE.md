@@ -78,7 +78,7 @@ request has landed yet, so the automation stays unverified until one lands on ea
   sentence would name the made project. What only the template needs is said here instead.
 - A decision record that binds made projects ships; one about running the template joins
   `template_only`, as does the decisions index, which a made project's itos writes anew.
-- Every render is scanned for credentials by gitleaks, pinned in `tools/bin/pinned` and marked
+- Every render is scanned for credentials by gitleaks, pinned in `mise.toml` and marked
   as the manifest's root check, so `itos-template check` proves it on every combination and
   stops warning about a render nothing scans.
 - Template checks and made-project checks are different evidence. The template excludes its own
