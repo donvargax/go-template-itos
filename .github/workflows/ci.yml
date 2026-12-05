@@ -139,6 +139,23 @@ jobs:
             mise exec -- itos-cc mutation run --report-only --count 10 --since "$BASE" --seed "$BASE" --all-tests --fail-uncovered=lines cmd internal
           fi
 
+  # The release's version rules and notes over example repositories, which only the template runs:
+  # a project calls the shared release actions at a pinned commit of the template and keeps no
+  # copy of them (go-release.yml).
+  release-acceptance:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    env:
+      MISE_ENV: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/go-toolchain
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.10.22
+          install_args: --locked
+      - run: mise exec -- .github/actions/release-version/test.sh
+
   # What a push judges on each platform (decision 15): Linux runs every test, the import rules'
   # fixtures included; macOS and Windows run the tests of cmd and internal and the scenarios, in
   # process (no binary driver), with each platform's paths,
@@ -182,7 +199,7 @@ jobs:
 
   # A push to main whose static, test, proof and platform jobs are green cuts a release when its commits
   # since the last tag carry a feat, a fix or a breaking change, or the binary is built from what
-  # moved beneath it (release.yml says how). Harvested from itos-template's ci.yml, which calls
+  # moved beneath it (go-release.yml says how). Harvested from itos-template's ci.yml, which calls
   # its release as itos's does. The only job with write access, granted here and to nothing else;
   # a pull request or a Renovate branch never releases. The template's branches are never main,
   # so it never runs in the template. The platform jobs skip a push to main, since the pull
@@ -195,4 +212,4 @@ jobs:
       id-token: write
       attestations: write
       packages: write
-    uses: ./.github/workflows/release.yml
+    uses: ./.github/workflows/go-release.yml

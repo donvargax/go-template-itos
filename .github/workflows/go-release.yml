@@ -1,59 +1,52 @@
-name: Release
+name: Go release
 
-# The release, cut by CI: ci.yml calls this after its ci and platform jobs pass
-#
-# Harvested from the owner's itos-template .github/workflows/release.yml, which
-# took it from itos's, keeping the upstream identities of the actions it runs and
-# retargeting the binary this repository builds. The attestation check, the
+# The shared Go release: a project's ci.yml calls it after its ci and platform jobs pass, pinned
+# to a commit of the template, as it calls go-ci.yml. The template's own ci.yml calls its copy
+# beside it, which never runs there: its branches are never main, so nothing is published from the
+# template. Harvested from the owner's itos-template .github/workflows/release.yml, which took it
+# from itos's, keeping the upstream identities of the actions it runs. The attestation check, the
 # publish retry and the request to the Go module proxy are itos's own steps
-# (donvargax/itos's release.yml). No step runs itos: the version, the notes and
-# the checks are plain Go programs and commands. ci.yml's
-# release job calls it on a push to main, after the ci and platform jobs pass;
-# the steps run tools/bin/release-version and tools/bin/release-notes, both
-# harvested from itos-template too. The template's branches are never main, so
-# it never runs in the template and nothing is published from it. On a made
-# project's main it runs after the ci and platform jobs pass.
+# (donvargax/itos's release.yml).
 #
-# It runs when ci.yml calls it on a push to main, and releases when the commits since the last
-# vX.Y.Z tag carry a feat, a fix or a breaking change, or the binary is built from other modules
-# or another Go toolchain than the last release was. The tag is the version, computed from those commits
-# (tools/bin/release-version): a breaking change a major (a minor before 1.0), a feat a minor, a
-# fix a patch, and a commit whose header is not a Conventional Commit a patch, named in the
-# version step's output (decision 16); with none, a patch when the modules ./cmd/go-template-itos links or go.mod's toolchain moved,
-# go list reading both commits, which is why Go is set up before the version step;
-# else nothing is released and the job ends green. The notes of such a patch name what moved,
-# read again by the same code (internal/release's BinaryMoved) from the module cache the
-# version step filled. With no tag yet the last version is 0.0.0, so the first release is v0.1.0.
-# Its one gate of its own is that version against go.mod's module path: a major the
-# path does not end in (/vN from v2, nothing below) fails the version step, before any tag, since
-# Go's module proxy would refuse that tag. Otherwise the push's CI is what a release rests on, and
-# a break that slips through is a missing check, fixed forward with the check and a fix release.
+# github.* is the caller's here. The project keeps only what is its own: .goreleaser.yaml, the
+# pins of svu, git-cliff and GoReleaser in mise.release.toml (and its lock), and
+# .github/release/cliff.toml, the notes' sections. The version rules and the notes' reading of
+# them are the shared actions release-version and release-notes, which this file calls at the
+# template commit named on their lines; the template's own CI exercises them over example
+# repositories (.github/actions/release-version/test.sh).
+#
+# It releases when the commits since the last vX.Y.Z tag carry a feat, a fix or a breaking change,
+# or the binary is built from other modules or another Go toolchain than the last release was. The
+# tag is the version, computed from those commits (svu, with the rules in release-version's
+# header): a breaking change a major (a minor before 1.0), a feat a minor, a fix a patch, and a
+# commit whose header is not a Conventional Commit a patch, named in the version step's output
+# (decision 16); with none, a patch when the modules ./cmd/* links or go.mod's toolchain moved;
+# else nothing is released and the job ends green. With no tag yet the last version is 0.0.0, so
+# the first release is v0.1.0. A version whose major the module path does not carry fails the
+# version step before any tag, since Go's module proxy would refuse that tag.
 #
 # What it publishes (.goreleaser.yaml): the five archives, Linux and macOS on amd64 and arm64 and
 # Windows on amd64, each binary stamped with the version, and checksums.txt. In order, all in this
 # one job, since a tag pushed with the workflow's token starts no other workflow:
 #   1. the version; nothing more when there is none;
 #   2. the tag, made locally only;
-#   3. GoReleaser (tools/bin/pinned, at the version pinned there) builds, packs and uploads a draft
+#   3. GoReleaser (mise, at the version mise.release.toml pins) builds, packs and uploads a draft
 #      release whose target is this commit. A step before it logs in to ghcr.io as the workflow's
 #      actor with its token, which ko needs to push the image and the attestation steps need to
 #      write and read it. It runs with the image on or off, since nothing before GoReleaser can
 #      know, and a login pushes nothing;
 #   4. the archives are attested (Sigstore, no keys; `gh attestation verify <file> -R
-#      itos-corp/go-template-itos` checks one). Attesting needs a public repository, as this one is,
-#      or GitHub Enterprise Cloud: a private repository on GitHub Free or Team cannot attest, and
-#      this step would fail there;
+#      <owner>/<repository>` checks one). Attesting needs a public repository, or GitHub
+#      Enterprise Cloud: a private repository on GitHub Free or Team cannot attest;
 #   5. the attestation is verified on the built linux amd64 archive, before anything is published:
 #      a release whose attestation cannot be read fails here.
 #      With .goreleaser.yaml's kos section on, GoReleaser also pushes the container image
-#      (ghcr.io/itos-corp/go-template-itos:<version>, linux amd64 and arm64, off by default,
-#      decision 17); the image's digest, read from dist/goreleaser/artifacts.json, is attested and
+#      (decision 17); the image's digest, read from dist/goreleaser/artifacts.json, is attested and
 #      verified the same way, by `gh attestation verify oci://<image>@<digest>`, before Publish.
 #      With the section off both steps say so and pass;
-#   6. the notes are generated (tools/bin/release-notes: why the version is what it is, what
-#      moved beneath the binary for a patch with no feat, fix or breaking change, git-cliff over
-#      the range, every BREAKING-CHANGE and Upgrading footer quoted), from the last release's tag
-#      the version step printed;
+#   6. the notes are generated (git-cliff over the range: why the version is what it is, every
+#      BREAKING-CHANGE and Upgrading footer quoted), from the last release's tag the version step
+#      printed;
 #   7. the draft is published with those notes, which is when GitHub creates the tag, so the tag
 #      and a release holding every asset appear together. A run that fails before leaves no tag,
 #      only a draft the next run replaces; a tag is never moved;
@@ -78,6 +71,9 @@ jobs:
     concurrency:
       group: release
       cancel-in-progress: false
+    # mise.release.toml holds the pins this job installs, beside the ones anti-slop init owns.
+    env:
+      MISE_ENV: release
     steps:
       # Every action pinned to a commit, as ci.yml pins them, with the upstream
       # identities kept.
@@ -88,12 +84,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      # svu, git-cliff and GoReleaser, locked: the version and notes steps below run with them on the PATH.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.10.22
+          install_args: --locked
       - name: Version
         id: version
-        run: |
-          go run ./tools/bin/release-version > "$RUNNER_TEMP/version.txt"
-          cat "$RUNNER_TEMP/version.txt" >> "$GITHUB_OUTPUT"
-          cat "$RUNNER_TEMP/version.txt"
+        uses: donvargax/go-template-itos/.github/actions/release-version@2db117ebd7b1cb98362920b20bc8b11ac4dbbe0a
       # The GitHub CLI, to publish the draft: pinned from its release tarball and checked against
       # its SHA-256, as itos installs it, so the runner's own copy does not decide what runs.
       - name: GitHub CLI
@@ -129,7 +127,7 @@ jobs:
         if: steps.version.outputs.next != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: tools/bin/pinned goreleaser release --clean
+        run: mise exec -- goreleaser release --clean
       # checksums.txt lists every archive by name and SHA-256: each is a subject.
       - name: Attest
         if: steps.version.outputs.next != ''
@@ -146,7 +144,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NEXT: ${{ steps.version.outputs.next }}
         run: |
-          archive="dist/goreleaser/go-template-itos-$NEXT-linux-amd64.tar.gz"
+          archive=$(ls dist/goreleaser/*-"$NEXT"-linux-amd64.tar.gz)
           for attempt in 1 2 3 4 5 6; do
             if gh attestation verify "$archive" -R "$GITHUB_REPOSITORY"; then
               exit 0
@@ -201,12 +199,15 @@ jobs:
           exit 1
       - name: Notes
         if: steps.version.outputs.next != ''
-        env:
-          LAST: ${{ steps.version.outputs.last }}
-          NEXT: ${{ steps.version.outputs.next }}
-        run: |
-          go run ./tools/bin/release-notes -version "$NEXT" -from "$LAST" > "$RUNNER_TEMP/notes.md"
-          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+        uses: donvargax/go-template-itos/.github/actions/release-notes@2db117ebd7b1cb98362920b20bc8b11ac4dbbe0a
+        with:
+          version: ${{ steps.version.outputs.next }}
+          last: ${{ steps.version.outputs.last }}
+          why: ${{ steps.version.outputs.why }}
+          output: ${{ runner.temp }}/notes.md
+      - name: Notes in the summary
+        if: steps.version.outputs.next != ''
+        run: cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish
         if: steps.version.outputs.next != ''
         env:

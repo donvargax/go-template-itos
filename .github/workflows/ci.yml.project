@@ -183,7 +183,7 @@ jobs:
 
   # A push to main whose static, test, proof and platform jobs are green cuts a release when its commits
   # since the last tag carry a feat, a fix or a breaking change, or the binary is built from what
-  # moved beneath it (release.yml says how). Harvested from itos-template's ci.yml, which calls
+  # moved beneath it (go-release.yml says how). Harvested from itos-template's ci.yml, which calls
   # its release as itos's does. The only job with write access, granted here and to nothing else;
   # a pull request or a Renovate branch never releases. The template's branches are never main,
   # so it never runs in the template. The platform jobs skip a push to main, since the pull
@@ -196,4 +196,4 @@ jobs:
       id-token: write
       attestations: write
       packages: write
-    uses: ./.github/workflows/release.yml
+    uses: donvargax/go-template-@itos@/.github/workflows/go-release.yml@RELEASE_SHA
