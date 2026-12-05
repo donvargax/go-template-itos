@@ -4,6 +4,7 @@ go-template-itos is a command line, built from the Go module
 `github.com/itos-corp/go-template-itos` and maintained by itos-corp.
 `go-template-itos count <file>` counts a file's lines and words, `-` for standard input, and
 prints the counts for a person or one JSON object with `--json`.
+To remove this sample before your first command, follow [docs/count-sample.md](docs/count-sample.md).
 
 ## What it does
 
