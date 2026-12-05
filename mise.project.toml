@@ -1,0 +1,9 @@
+# Tools this project pins beyond the ones `anti-slop init` owns in mise.toml: init rewrites
+# mise.toml and mise.lock and refuses a lock it did not write, so these live in their own file
+# and lock. Select it with MISE_ENV=project (mise install --locked, mise exec --).
+[tools]
+"github:donvargax/itos-cc" = "0.56.0"
+
+[settings]
+lockfile = true
+locked = true

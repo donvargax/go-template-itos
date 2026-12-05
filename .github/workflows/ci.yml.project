@@ -22,29 +22,59 @@ jobs:
   static:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    # mise.toml is anti-slop init's; mise.project.toml and mise.release.toml hold the pins beside it.
+    env:
+      MISE_ENV: project,release
     steps:
       # The whole history, which the credential scan walks.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/go-toolchain
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.10.22
+          install_args: --locked
       - name: gofmt
         run: "! gofmt -l cmd internal features | grep ."
       - run: go build ./...
       - run: go vet ./...
       - run: go mod verify
       - run: go mod tidy -diff
-      # THIRD_PARTY_NOTICES.md holds the notices of the modules the binary links and of Go: a new
-      # dependency fails here until the file is written again.
-      - run: go run ./tools/bin/notices -check
-      - run: tools/bin/pinned golangci-lint run ./...
+      # third_party/licenses holds go-licenses' copy of the licenses of the modules the binary
+      # links: a new dependency fails here until `mise run notices` writes them again.
+      - name: Notices
+        run: |
+          mise run notices
+          git diff --exit-code -- third_party
+          test -z "$(git ls-files --others --exclude-standard -- third_party)"
+      # The custom binary anti-slop init configures. The findings that block are the ones
+      # this project's own rules caught before init; init's added rules report findings on
+      # changed lines only, in the next step.
+      - name: Lint
+        run: |
+          GOWORK=off mise exec -- golangci-lint custom
+          mise exec -- .anti-slop/custom-gcl run --disable anti-slop,funlen,usetesting ./...
+      - name: Lint of changed lines
+        run: |
+          git remote set-head origin --auto || git remote set-head origin "${GITHUB_BASE_REF:-${GITHUB_REF_NAME}}"
+          mise run lint
       # The release's config, kos section included, stays valid while the image is off.
-      - run: tools/bin/pinned goreleaser check
+      - run: mise exec -- goreleaser check
       - run: tools/bin/architecture-check
-      - run: tools/bin/pre-commit-check
-      - run: go run ./tools/bin/pre-push-check
+      # Git's config-based hooks, as a clone gets them from init's include.
+      - name: Hooks
+        run: |
+          git config --local include.path "$PWD/.anti-slop/hooks.gitconfig"
+          git hook run pre-push
+          printf 'package hookproof\n\nfunc  Proof( ) {}\n' > internal/hookproof.go
+          git add -f internal/hookproof.go
+          git hook run pre-commit
+          test "$(git show :internal/hookproof.go | gofmt -l | wc -l)" = 0 || { echo 'pre-commit did not format the staged file' >&2; exit 1; }
+          git reset -q
+          rm internal/hookproof.go
       - run: go tool actionlint
-      - run: tools/bin/govulncheck
+      - run: mise exec -- govulncheck -test ./...
       # The commits this run judges: from the pull request's base or the push's before, and the
       # whole history when before is all zeros, a branch's first push.
       - name: Credential scan of the pushed commits
@@ -53,9 +83,9 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [ -z "${BASE//0/}" ]; then
-            tools/bin/pinned gitleaks git --redact
+            mise exec -- gitleaks git --redact
           else
-            tools/bin/pinned gitleaks git --redact --log-opts="$BASE..$HEAD"
+            mise exec -- gitleaks git --redact --log-opts="$BASE..$HEAD"
           fi
 
   # The shared Go CI: build, vet and gofmt, the tests itos-cc plans (the smoke set and what a change
@@ -80,11 +110,16 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER: "1"
+      MISE_ENV: project
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/go-toolchain
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.10.22
+          install_args: --locked
       - run: tools/bin/domain-coverage
       # The live scenarios and which drivers run them, with no itos.
       - run: tools/bin/scenario-list
@@ -100,9 +135,9 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [ -z "${BASE//0/}" ]; then
-            tools/bin/pinned itos-cc mutation run --report-only --count 10 --seed "$HEAD" --all-tests cmd internal
+            mise exec -- itos-cc mutation run --report-only --count 10 --seed "$HEAD" --all-tests cmd internal
           else
-            tools/bin/pinned itos-cc mutation run --report-only --count 10 --since "$BASE" --seed "$BASE" --all-tests --fail-uncovered=lines cmd internal
+            mise exec -- itos-cc mutation run --report-only --count 10 --since "$BASE" --seed "$BASE" --all-tests --fail-uncovered=lines cmd internal
           fi
 
   # What a push judges on each platform (decision 15): Linux runs every test, the import rules'
@@ -130,6 +165,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/go-toolchain
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        if: ${{ runner.os == 'Linux' }}
+        with:
+          version: 2026.10.22
+          install_args: --locked
       # The scenarios run in process by default (decision 14): the binary driver waits for the
       # nightly on macOS and Windows, and Linux's test job runs it (decision 15).
       # RAPID_CHECKS=1: each property of the domain on one random case.

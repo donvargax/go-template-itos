@@ -1,13 +1,13 @@
-# GoReleaser (https://goreleaser.com), run by tools/bin/pinned at the version pinned there: the
+# GoReleaser (https://goreleaser.com), run by mise at the version mise.release.toml pins: the
 # one way a release is built (T-5). The release workflow (.github/workflows/release.yml) runs
 # `goreleaser release` at the tag it computed, which publishes a draft;
-# `tools/bin/pinned goreleaser release --snapshot --clean` builds the same archives locally and
+# `MISE_ENV=release mise exec -- goreleaser release --snapshot --clean` builds the same archives locally and
 # publishes nothing. Harvested from itos's .goreleaser.yaml (its T-069), less its config schema.
 #
 # What it publishes: for linux and darwin on amd64 and arm64 and windows on amd64, as itos builds,
 # go-template-itos-<version>-<os>-<arch>.tar.gz (.zip for windows) holding the binary
-# (go-template-itos, or go-template-itos.exe), LICENSE, README.md and THIRD_PARTY_NOTICES.md at its
-# top level; and
+# (go-template-itos, or go-template-itos.exe), LICENSE and README.md at its top level, and
+# third_party/licenses; and
 # checksums.txt, every archive's SHA-256 in sha256sum's format, which the release workflow
 # attests.
 # With the kos section on (off by default), also the container image, as it describes below.
@@ -49,9 +49,11 @@ archives:
         info: { owner: root, group: root, mode: 0644, mtime: "{{ .CommitDate }}" }
       - src: README.md
         info: { owner: root, group: root, mode: 0644, mtime: "{{ .CommitDate }}" }
-      # The notices of the modules the binary links and of Go, written by tools/bin/notices and
-      # checked in CI: MIT, BSD and Apache ask them to travel with every copy.
-      - src: THIRD_PARTY_NOTICES.md
+      # The licenses of the modules the binary links, written by go-licenses (mise run notices)
+      # and checked in CI: MIT, BSD and Apache ask them to travel with every copy.
+      - src: third_party/licenses/**
+        dst: third_party/licenses
+        strip_parent: false
         info: { owner: root, group: root, mode: 0644, mtime: "{{ .CommitDate }}" }
 
 # The container image (decision 17, T-76), built by ko from the build above with no Dockerfile.

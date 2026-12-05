@@ -1,0 +1,86 @@
+# git-cliff writes a release's notes (.github/release/notes runs it): why the version is what it
+# is, the range's commits grouped by type, every breaking change and Upgrading footer, then how
+# to check the binary. The project, repository and version come from the environment the notes
+# script sets. Harvested with the owner's permission (CONTRIBUTORS.md) from itos-template's
+# tools/bin/release-notes/cliff.toml (its T-5), which took it from itos's, its groups and their
+# order kept; the sections around the groups were that program's own and are this template's.
+
+[changelog]
+body = """
+{%- set name = get_env(name="RELEASE_NAME") -%}
+{%- set repository = get_env(name="RELEASE_REPOSITORY") -%}
+{%- set from = get_env(name="RELEASE_FROM", default="") -%}
+{%- set why = get_env(name="RELEASE_WHY", default="") -%}
+{%- set_global since = "the first commit" -%}
+{%- if from != "" -%}{%- set_global since = from -%}{%- endif -%}
+{%- set feats = commits | filter(attribute="group", value="<!-- 00 -->Features") | length -%}
+{%- set fixes = commits | filter(attribute="group", value="<!-- 01 -->Fixes") | length -%}
+{%- set breaking = commits | filter(attribute="breaking", value=true) | length -%}
+# {{ name }} {{ version | trim_start_matches(pat="v") }}
+
+Cut by CI from the {{ commits | length }} {% if commits | length == 1 %}commit{% else %}commits{% endif %} since {{ since }}: {% if why != "" %}no feat, no fix and no breaking change, but the binary is built from what moved beneath it, which makes a patch: {{ why }}.{% else %}{{ feats }} {% if feats == 1 %}feat{% else %}feats{% endif %}, {{ fixes }} {% if fixes == 1 %}fix{% else %}fixes{% endif %} and {{ breaking }} {% if breaking == 1 %}breaking change{% else %}breaking changes{% endif %}, where a breaking change makes a major release (a minor before 1.0), a feat a minor one and a fix a patch.{% endif %}{% if from != "" %} Every change: https://github.com/{{ repository }}/compare/{{ from }}...{{ version }}{% endif %}
+
+## What changed
+{% for group, group_commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in group_commits %}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | split(pat="\n") | first | trim | upper_first }} \
+  ([`{{ commit.id | truncate(length=7, end="") }}`](https://github.com/{{ repository }}/commit/{{ commit.id }}))
+{%- endfor %}
+{% endfor %}
+## Upgrading
+
+1. **What the commits ask.**
+{%- set_global asked = false %}
+{%- if breaking == 0 %} No commit since {{ since }} is a breaking change.{% endif %}
+{%- for commit in commits %}{% if commit.breaking %}
+   - Breaking, {{ commit.id | truncate(length=7, end="") }} `{{ commit.message | split(pat="\n") | first | trim }}`:
+     > {{ commit.breaking_description | default(value=commit.message | split(pat="\n") | first | trim) | replace(from="\n", to="\n     > ") }}
+{%- endif %}{% endfor %}
+{%- set_global entries = "" %}
+{%- for commit in commits %}
+{%- set_global cap = false %}{% set_global txt = "" %}{% set_global hit = "" %}
+{%- for line in commit.raw_message | split(pat="\n") %}
+{%- if line is starting_with("Upgrading:") %}{% if txt != "" and txt | lower != "none" %}{% set_global hit = hit ~ txt %}{% endif %}{% set_global cap = true %}{% set_global txt = line | trim_start_matches(pat="Upgrading:") | trim %}
+{%- elif cap and (line is starting_with(" ") or line is starting_with("\t")) %}{% set l = line | trim %}{% set_global txt = txt ~ "\n" ~ l %}
+{%- else %}{% if cap and txt != "" and txt | lower != "none" %}{% set_global hit = hit ~ txt %}{% endif %}{% set_global cap = false %}{% set_global txt = "" %}{% endif %}
+{%- endfor %}
+{%- if cap and txt != "" and txt | lower != "none" %}{% set_global hit = hit ~ txt %}{% endif %}
+{%- if hit != "" %}{% set sid = commit.id | truncate(length=7, end="") %}{% set subj = commit.message | split(pat="\n") | first | trim %}{% set quoted = hit | replace(from="\n", to="\n     > ") %}{% set_global entries = entries ~ "\n   - " ~ sid ~ " `" ~ subj ~ "`:\n     > " ~ quoted %}{% endif %}
+{%- endfor %}
+{%- if entries != "" %}
+   Each `Upgrading:` footer since {{ since }}:{{ entries }}
+{%- elif why != "" %} Nothing to change: no commit since {{ since }} is a breaking change, and none has an `Upgrading:` footer asking for anything.
+{%- else %} Every `feat` and `fix` since {{ since }} says `Upgrading: none`.{% endif %}
+
+2. **Check:** `{{ name }} --version` prints `{{ name }} {{ version | trim_start_matches(pat="v") }}`.
+
+The archives are attested by the workflow that built them:
+`gh attestation verify <archive> -R {{ repository }}` checks one, and
+`sha256sum --ignore-missing -c checksums.txt` checks the ones downloaded beside it.
+"""
+trim = true
+render_always = true
+
+[git]
+conventional_commits = true
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = false
+filter_commits = false
+sort_commits = "oldest"
+topo_order = false
+commit_parsers = [
+	{ message = "^feat", group = "<!-- 00 -->Features" },
+	{ message = "^fix", group = "<!-- 01 -->Fixes" },
+	{ message = "^perf", group = "<!-- 02 -->Performance" },
+	{ message = "^refactor", group = "<!-- 03 -->Refactoring" },
+	{ message = "^test", group = "<!-- 04 -->Tests" },
+	{ message = "^build", group = "<!-- 05 -->Build" },
+	{ message = "^ci", group = "<!-- 06 -->CI" },
+	{ message = "^docs", group = "<!-- 07 -->Documentation" },
+	{ message = "^chore", group = "<!-- 08 -->Chores" },
+	{ message = "^style", group = "<!-- 09 -->Style" },
+	{ message = "^[Rr]evert", group = "<!-- 10 -->Reverts" },
+	{ message = ".*", group = "<!-- 11 -->Other" },
+]

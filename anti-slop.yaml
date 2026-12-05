@@ -1,0 +1,24 @@
+# Roles of the Go packages, read by the layer and coverage checks.
+# A role lists globs of package directories, written from this file's folder with
+# "/": * and ? match inside one directory name and a whole ** segment matches any
+# number of directories. A package has the first listed role that names it, and
+# the first slice that names it owns it. Nothing is guessed from a directory's
+# name: role-based rules only report until a role or a slice is declared here.
+version: 1
+go:
+  module: github.com/itos-corp/go-template-itos
+  roles:
+    - name: domain
+      paths:
+        - internal/engine/*/domain
+        - internal/engine/*/port
+    - name: adapters
+      paths:
+        - internal/engine/*/disk
+    - name: cmd
+      paths:
+        - cmd/**
+  slices:
+    - name: count
+      paths:
+        - internal/slices/count/**

@@ -1,0 +1,34 @@
+# A release's notes with git-cliff, which the caller installs first (its own mise.release.toml
+# pins it). The sections around the commit groups come from the caller's own cliff.toml, the one
+# project-specific input; notes.sh passes it the project, the repository and the reason for the
+# version.
+name: Release notes
+description: Write a release's notes to a file.
+inputs:
+  version:
+    description: The version released, X.Y.Z.
+    required: true
+  last:
+    description: The last release's tag, empty for the first.
+    default: ""
+  why:
+    description: What moved beneath the binary, when that made the patch.
+    default: ""
+  output:
+    description: The file the notes are written to.
+    required: true
+  config:
+    description: The caller's git-cliff configuration.
+    default: .github/release/cliff.toml
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: '"$ACTION_PATH/notes.sh" "$VERSION" "$LAST" "$WHY" > "$OUTPUT"'
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        VERSION: ${{ inputs.version }}
+        LAST: ${{ inputs.last }}
+        WHY: ${{ inputs.why }}
+        OUTPUT: ${{ inputs.output }}
+        CLIFF_CONFIG: ${{ inputs.config }}

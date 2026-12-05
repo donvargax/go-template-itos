@@ -1,0 +1,36 @@
+# The version the next release carries, from the commits since the last one, with svu. The
+# caller installs svu first (its own mise.release.toml pins it) and checks the whole history out.
+# version.sh holds the rules svu has no flag for and the reading of them; its header says what
+# they are. Shared by every project that calls go-release.yml at a pinned commit.
+name: Release version
+description: Work out the next release's version, last tag, bump, commit range and why.
+inputs:
+  directory:
+    description: The checkout the commits and go.mod are read from.
+    default: .
+outputs:
+  last:
+    description: The last release's tag, empty with none.
+    value: ${{ steps.version.outputs.last }}
+  next:
+    description: The version to release, empty when nothing is releasable.
+    value: ${{ steps.version.outputs.next }}
+  bump:
+    description: major, minor, patch or none.
+    value: ${{ steps.version.outputs.bump }}
+  range:
+    description: The commits the release covers.
+    value: ${{ steps.version.outputs.range }}
+  why:
+    description: What moved beneath the binary, when that made the patch.
+    value: ${{ steps.version.outputs.why }}
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      run: |
+        "$ACTION_PATH/version.sh" | tee -a "$GITHUB_OUTPUT"
+      env:
+        ACTION_PATH: ${{ github.action_path }}

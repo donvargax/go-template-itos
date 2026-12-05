@@ -40,6 +40,9 @@ Do the work yourself and start no other agents.
 - Read `git status --short` before staging. Stage only explicit file paths: never a whole
   folder, `.`, `git add -A` or `git add -u`. Untracked files you did not make are someone
   else's work in progress.
+- Content reaches main through a pull request on the item's own branch, never a direct push. Push
+  it as you work with `itos push`, which opens a draft. Once its CI is green, land it with
+  `itos push --ready`, which marks it ready and merges it. Never merge by hand or force.
 - Never bypass hooks, force-push or rewrite published history. Never pipe a commit or push.
 - Run slow gates through their configured hooks and CI, not by hand before committing. Fix a
   valid check's failure in the work, never by weakening the check. Stop on a wrong gate.
@@ -60,7 +63,7 @@ Do the work yourself and start no other agents.
   join words and is not additive.
 - Treat every input as hostile: a file, a flag, an environment variable, a path or a checkout.
 - No credentials in fixtures, logs or committed files. Go vulnerability checks are not
-  credential scans; the pinned gitleaks is, `tools/bin/pinned gitleaks dir . --redact`.
+  credential scans; the pinned gitleaks is, `mise exec -- gitleaks dir . --redact`.
 - Preserve third-party license notices, `CONTRIBUTORS.md` and the comments naming where
   harvested code came from. The project's license does not change its dependencies' licenses.
 

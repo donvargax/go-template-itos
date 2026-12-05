@@ -1,0 +1,57 @@
+# Written by anti-slop init from the roles in anti-slop.yaml. Edit them there.
+version: 3
+workdir: .
+allow:
+  depOnAnyVendor: true
+exclude:
+  - ".anti-slop"
+components:
+  "slice-count":
+    in:
+      - "internal/slices/count/command"
+      - "internal/slices/count/stdin"
+  "role-domain":
+    in:
+      - "internal/engine/counting/domain"
+      - "internal/engine/counting/port"
+  "role-adapters":
+    in:
+      - "internal/engine/counting/disk"
+  "unassigned":
+    in:
+      - "features"
+      - "internal/cli"
+      - "internal/engine/counting/port/porttest"
+      - "internal/release"
+      - "internal/release/releasetest"
+      - "internal/version"
+      - "tools/architecture"
+      - "tools/architecture/check"
+      - "tools/bin/notices"
+      - "tools/bin/release-notes"
+      - "tools/bin/release-version"
+      - "tools/testdata/architecture"
+  "role-cmd":
+    in:
+      - "cmd/go-template-itos"
+deps:
+  "slice-count":
+    mayDependOn:
+      - "slice-count"
+      - "role-domain"
+      - "role-adapters"
+      - "unassigned"
+  "role-domain":
+    mayDependOn:
+      - "role-domain"
+      - "role-adapters"
+      - "unassigned"
+  "role-adapters":
+    mayDependOn:
+      - "role-domain"
+      - "role-adapters"
+      - "unassigned"
+  "unassigned":
+    anyProjectDeps: true
+  "role-cmd":
+    anyProjectDeps: true
