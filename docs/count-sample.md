@@ -21,14 +21,13 @@ the sample's own tracked files, so anything you added beside them stays. It:
 
 1. Edits the files that name the sample: `cmd` (the command and its adapters), its tests,
    `features/steps.go`, `features/cli.feature`, `features/completion.feature`,
-   `features/README.md`, `itos-cc.yaml` and the generated `anti-slop.yaml` and
-   `.anti-slop/go-arch-lint.yml`, which drop the `count` slice, and the `README.md`, `AGENTS.md`, `MAP.md` and `docs`
+   `features/README.md`, `itos-cc.yaml` and `anti-slop.yaml`, which drops the `count` slice, and the `README.md`, `AGENTS.md`, `MAP.md` and `docs`
    text about it.
 2. Deletes the files of `internal/slices/count`, `internal/engine/counting` and
    `features/count.feature`.
 
-`anti-slop init` finds nothing left to change in what the patch wrote, which proves the
-generated files match the packages that remain. `go mod tidy` then drops `pgregory.net/rapid` while nothing imports it, and the last line deletes
+`anti-slop init` then writes `.anti-slop/go-arch-lint.yml` and the other generated files from the
+edited `anti-slop.yaml` and the packages that remain. `go mod tidy` then drops `pgregory.net/rapid` while nothing imports it, and the last line deletes
 the patch and this guide. If you changed one of the files the patch names, `git apply` refuses
 the whole patch before it touches anything; make its changes by hand, as the patch shows them.
 
