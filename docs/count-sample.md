@@ -10,10 +10,10 @@ and remove it before your first command so no one maintains a sample.
 From a clean checkout, run
 
 ```sh
-git apply tools/count-sample.patch
+git apply docs/count-sample.patch
 go mod tidy
 mise exec -- anti-slop init
-rm tools/count-sample.patch docs/count-sample.md
+rm docs/count-sample.patch docs/count-sample.md
 ```
 
 and read `git status` and `git diff`. The patch names every file it touches, and deletes only
