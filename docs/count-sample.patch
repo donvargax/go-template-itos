@@ -1,3 +1,28 @@
+diff --git a/.golangci.yml b/.golangci.yml
+index 3750647..468c61c 100644
+--- a/.golangci.yml
++++ b/.golangci.yml
+@@ -289,15 +289,15 @@ linters:
+             - $all
+           deny:
+             - pkg: github.com/golang/mock
+-              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package, as internal/engine/counting/port/porttest does"
++              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package"
+             - pkg: go.uber.org/mock
+-              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package, as internal/engine/counting/port/porttest does"
++              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package"
+             - pkg: github.com/stretchr/testify/mock
+-              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package, as internal/engine/counting/port/porttest does"
++              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package"
+             - pkg: github.com/vektra/mockery
+-              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package, as internal/engine/counting/port/porttest does"
++              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package"
+             - pkg: github.com/maxbrunsfeld/counterfeiter
+-              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package, as internal/engine/counting/port/porttest does"
++              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package"
+         # Properties are unit tests of a domain: rapid comes in only in a
+         # domain package's own tests, not its code, its ports or porttest.
+         rapid:
 diff --git a/AGENTS.md b/AGENTS.md
 index 96dea10..0a63b24 100644
 --- a/AGENTS.md
@@ -430,7 +455,7 @@ index 13d04fc..5da317b 100644
  3. Bind it in `cmd/go-template-itos/main.go` and hand its classifier to the UI.
  4. Add a port to `adapters` on disk and in process if the command needs a new one.
 diff --git a/docs/go.md b/docs/go.md
-index bf06eb6..4612c0b 100644
+index ab57676..3b40e74 100644
 --- a/docs/go.md
 +++ b/docs/go.md
 @@ -15,26 +15,11 @@ is a slice that uses engines through their ports and never another slice.
