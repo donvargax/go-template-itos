@@ -8,7 +8,7 @@ makes Go projects from. This file holds what only the template needs. It, `PLAN.
 
 ## Working with itos here
 
-`AGENTS.md` is what a made project keeps, so it names no itos command. The template's own
+`AGENTS.md` is what a made project keeps, so it names no itos command. The manifest's root check fails a render whose `AGENTS.md` says `itos push`, which the root's own `AGENTS.md` does. The template's own
 development uses itos, and these rules are the ones it left out.
 
 - The person's session coordinates with `itos go`. An implementing agent runs `itos guide work`,
