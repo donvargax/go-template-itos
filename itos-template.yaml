@@ -53,6 +53,8 @@ stacks:
       - [go, mod, tidy]
       - [mise, install, --locked]
     checks:
+      # The same rename the setup makes, so the checks see the LICENSE a release archives.
+      - [mv, LICENSE.project, LICENSE]
       - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project .github/workflows/nightly.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml && mv .github/workflows/nightly.yml.project .github/workflows/nightly.yml']
       - - sh
         - -c
@@ -118,6 +120,50 @@ features:
           test "$(git show :internal/hookproof.go | gofmt -l | wc -l)" = 0 &&
           git reset -q && rm internal/hookproof.go
       - [mise, -E, project, exec, --, itos-cc, mutation, run, --report-only, --count, 10, --all-tests, cmd, internal]
+      # The documented removal of the count sample (docs/count-sample.md), run as a person runs it
+      # on a copy of this render, then the push's gates, the release dry run and the nightly's
+      # explore steps on the count-free copy. It has no domain package, no Fuzz target and no
+      # property test, so those steps say so and pass; the tool-side zero-domain case is upstream's.
+      - - sh
+        - -c
+        - |
+          set -eu
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cp -R . "$work/removed"
+          cd "$work/removed"
+          git apply docs/count-sample.patch
+          go mod tidy
+          mise exec -- anti-slop init
+          rm docs/count-sample.patch docs/count-sample.md
+          test ! -e internal/slices/count
+          test ! -e internal/engine/counting
+          test ! -e features/count.feature
+          # the push's gates
+          mise install --locked
+          test -z "$(gofmt -l cmd internal features)"
+          go build ./...
+          go vet ./...
+          go mod verify
+          go mod tidy -diff
+          GOWORK=off mise exec -- golangci-lint custom
+          mise exec -- .anti-slop/custom-gcl run --disable anti-slop,funlen,usetesting ./...
+          go tool actionlint
+          mise exec -- govulncheck -test ./...
+          go test -mod=readonly -count=1 ./cmd/... ./internal/...
+          go test -mod=readonly -count=1 ./features
+          GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1 go test -mod=readonly -count=1 ./features
+          mise run coverage
+          # the release dry run: the shared release's GoReleaser step, publishing nothing
+          mise -E release install --locked
+          mise -E release run licenses
+          mise -E release exec -- goreleaser check
+          MISE_ENV=release mise exec -- goreleaser release --snapshot --clean
+          # the nightly's explore steps, which run with no Fuzz target and no rapid import
+          go test -race -count=1 ./cmd/... ./internal/...
+          go test -list '^Fuzz' ./cmd/... ./internal/...
+          test -z "$(go list -f '{{join .TestImports " "}} {{join .XTestImports " "}}' ./cmd/... ./internal/... | tr ' ' '\n' | grep -x pgregory.net/rapid || true)"
+          mise -E project exec -- itos-cc mutation run --report-only --all-tests cmd internal
 
 questions:
   - name: name
