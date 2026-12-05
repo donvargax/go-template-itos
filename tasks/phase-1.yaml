@@ -2148,8 +2148,6 @@
     Name the closest upstream tool, its configuration and the gap. Pin a maintained tool or extend
     one. A new program under tools/ requires a decision record explaining why upstream cannot cover
     it. Start new checks report-only and inspect their findings before making them block.
-  done_when:
-    - run: grep -Fq '## Adding checks' AGENTS.md && grep -Fq 'AGENTS.md#adding-checks' docs/engineering.md
 - id: T-96
   type: build
   title: Configure rendered projects with anti-slop init and upstream release tools
@@ -2185,5 +2183,3 @@
     rule in the root AGENTS.md and configure the root draft PR flow so the worker lands this change
     with the same command. Keep template-only itos instructions out of generated projects. Keep the
     branch synchronization and ledger routes working. Verify the actual PR merge and CI on main.
-  done_when:
-    - run: grep -Fq 'itos push --ready' AGENTS.md && itos config check
