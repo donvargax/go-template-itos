@@ -17,8 +17,17 @@
 LICENSES_DIR = "{{ config_root }}/.anti-slop/release-licenses"
 
 [tasks.licenses]
-description = "Save the licenses of the dependencies to LICENSES_DIR, outside the Go packages"
-run = "GOROOT=$(go env GOROOT) go-licenses save ./... --save_path \"$LICENSES_DIR\" --force --ignore github.com/itos-corp/go-template-itos"
+description = "Save the licenses of the dependencies and of Go to LICENSES_DIR, outside the Go packages"
+# go-licenses leaves out the license of Go's runtime and standard library, which every binary links,
+# so the active toolchain's LICENSE is copied beside the modules' as go-toolchain/LICENSE. A
+# toolchain with none makes cp, and so the task, fail.
+run = """
+set -eu
+goroot=$(go env GOROOT)
+GOROOT=$goroot go-licenses save ./... --save_path "$LICENSES_DIR" --force --ignore github.com/itos-corp/go-template-itos
+mkdir -p "$LICENSES_DIR/go-toolchain"
+cp "$goroot/LICENSE" "$LICENSES_DIR/go-toolchain/LICENSE"
+"""
 
 [settings]
 lockfile = true

@@ -214,8 +214,8 @@ CI's `static` and `test` jobs run these checks in order:
   dependencies in use, test-only ones and the standard library.
 - Git's config-based hooks from `.anti-slop/hooks.gitconfig`: `git hook run pre-push` and
   `pre-commit` against a staged file that gofmt would change.
-- `mise run licenses`, which has go-licenses save the licenses of the modules the project links
-  to `LICENSES_DIR` (`.anti-slop/release-licenses`, set in `mise.release.toml`); CI
+- `mise run licenses`, which has go-licenses save the licenses of the modules the project links,
+  and copies the active Go toolchain's `LICENSE` as `go-toolchain/LICENSE`, to `LICENSES_DIR` (`.anti-slop/release-licenses`, set in `mise.release.toml`); CI
   fails when it cannot find one, and every archive ships them as `third_party/licenses`. Not
   init's `mise run notices`: that saves them to `third_party/licenses`, where go-arch-lint exits 1
   on the Go files some licenses come with and init lets no folder be left out.
