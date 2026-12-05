@@ -26,6 +26,13 @@ commits:
 hooks:
   bin: itos
 
+# Content goes on the item's branch and reaches main through a draft pull request.
+# itos push opens the draft, itos push --ready lands it once CI is green.
+push:
+  mode: pr
+  pr:
+    draft: true
+
 ci:
   steps:
     - { run: itos config check, cost: static }
