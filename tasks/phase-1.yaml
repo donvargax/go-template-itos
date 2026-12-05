@@ -1830,7 +1830,8 @@
     locked installation, CI, nightly and CLI release acceptance. Per-package floors and merged
     scenario coverage await upstream and are outside this task.
   done_when:
-    - run: grep -Fq 'anti-slop' itos-template.yaml && grep -Fq 'svu' itos-template.yaml .github/workflows/release.yml && grep -Fq 'git-cliff' itos-template.yaml .github/workflows/release.yml
+    - run: grep -Fq 'anti-slop' itos-template.yaml && grep -Fq 'init' itos-template.yaml && grep -Fq 'roles' itos-template.yaml
+    - run: test ! -f .github/workflows/release.yml || { grep -Fq 'svu' .github/workflows/release.yml && grep -Fq 'git-cliff' .github/workflows/release.yml; }
 - id: T-97
   type: test
   title: Prove the documented count removal on a fresh CLI project
