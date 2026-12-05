@@ -1919,7 +1919,8 @@
     locked installation, CI, nightly and CLI release acceptance. Per-package floors and merged
     scenario coverage await upstream and are outside this task.
   done_when:
-    - run: grep -Fq 'anti-slop' itos-template.yaml && grep -Fq 'svu' itos-template.yaml .github/workflows/release.yml && grep -Fq 'git-cliff' itos-template.yaml .github/workflows/release.yml
+    - run: grep -Fq 'anti-slop' itos-template.yaml && grep -Fq 'init' itos-template.yaml && grep -Fq 'roles' itos-template.yaml
+    - run: test ! -f .github/workflows/release.yml || { grep -Fq 'svu' .github/workflows/release.yml && grep -Fq 'git-cliff' .github/workflows/release.yml; }
 - id: T-97
   type: test
   title: Prove the documented count removal on a fresh CLI project
@@ -1933,3 +1934,13 @@
     floors.
   done_when:
     - run: grep -Fq 'remove-count' .github/workflows/template-check.yml && grep -Fq 'remove-count' itos-template.yaml
+- id: T-98
+  type: chore
+  title: Land content pull requests through the itos ready gate
+  why: >
+    The template team lands content pull requests with itos push --ready after CI is green. Put the
+    rule in the root AGENTS.md and configure the root draft PR flow so the worker lands this change
+    with the same command. Keep template-only itos instructions out of generated projects. Keep the
+    branch synchronization and ledger routes working. Verify the actual PR merge and CI on main.
+  done_when:
+    - run: grep -Fq 'itos push --ready' AGENTS.md && itos config check

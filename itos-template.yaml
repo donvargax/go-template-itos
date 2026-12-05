@@ -39,14 +39,32 @@ stacks:
     setup:
       - [mv, LICENSE.project, LICENSE]
       - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project .github/workflows/nightly.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml && mv .github/workflows/nightly.yml.project .github/workflows/nightly.yml']
+      - - sh
+        - -c
+        - >-
+          set -- --roles 'domain=internal/engine/*/domain,internal/engine/*/port'
+          --roles 'adapters=internal/engine/*/disk';
+          if [ -d internal/slices/count ]; then set -- "$@" --roles 'slices:count=internal/slices/count/**'; fi;
+          if [ -d cmd ]; then set -- "$@" --roles 'cmd=cmd/**'; fi;
+          exec go run github.com/donvargaxdev/anti-slop/cmd/anti-slop@v0.1.17 init "$@"
+      - [mise, install, --locked]
     checks:
       - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project .github/workflows/nightly.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml && mv .github/workflows/nightly.yml.project .github/workflows/nightly.yml']
+      - - sh
+        - -c
+        - >-
+          set -- --roles 'domain=internal/engine/*/domain,internal/engine/*/port'
+          --roles 'adapters=internal/engine/*/disk';
+          if [ -d internal/slices/count ]; then set -- "$@" --roles 'slices:count=internal/slices/count/**'; fi;
+          if [ -d cmd ]; then set -- "$@" --roles 'cmd=cmd/**'; fi;
+          exec go run github.com/donvargaxdev/anti-slop/cmd/anti-slop@v0.1.17 init "$@"
+      - [mise, install, --locked]
       - [sh, -c, "! gofmt -l internal | grep ."]
       - [go, build, ./...]
       - [go, vet, ./...]
       - [go, mod, verify]
       - [go, mod, tidy, -diff]
-      - [tools/bin/pinned, golangci-lint, run, ./...]
+      - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run ./...']
       - [tools/bin/architecture-check]
       - [go, tool, actionlint]
       - [tools/bin/govulncheck]
@@ -66,7 +84,7 @@ features:
       - [go, mod, verify]
       - [go, mod, tidy, -diff]
       - [go, run, ./tools/bin/notices, -check]
-      - [tools/bin/pinned, golangci-lint, run, ./...]
+      - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run ./...']
       - [tools/bin/architecture-check]
       - [go, tool, actionlint]
       - [tools/bin/govulncheck]
