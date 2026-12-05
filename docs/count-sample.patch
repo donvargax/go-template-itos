@@ -74,10 +74,10 @@ index 96dea10..0a63b24 100644
  - No credentials in fixtures, logs or committed files. Go vulnerability checks are not
    credential scans; the pinned gitleaks is, `mise exec -- gitleaks dir . --redact`.
 diff --git a/MAP.md b/MAP.md
-index 7694c19..42c7d32 100644
+index 6390b72..42c7d32 100644
 --- a/MAP.md
 +++ b/MAP.md
-@@ -3,31 +3,18 @@
+@@ -3,29 +3,18 @@
  Where to start in each part of the code: the files to read first, the fake for its port and the
  test command. Add an entry for each slice or domain; say where to look, not what the code does.
  
@@ -99,14 +99,12 @@ index 7694c19..42c7d32 100644
 -## Count slice
 +## CLI
  
--- Start: `internal/slices/count/command/count.go`, the `Query` and handler, with `classify.go`
--  and `input.go`; `.../count/stdin`, the adapter for `-`.
+-- Start: `internal/slices/count/command/count.go`, `classify.go`, `input.go`; `.../count/stdin`, the adapter for `-`.
  - UI: `internal/cli/cli.go`; `cmd/go-template-itos/main.go` assembles.
  - Scenarios: `features/*.feature`, steps in `features/steps.go`, run by `cmd`'s
    `scenarios_test.go` and `features/features_test.go`.
  - Test: `go test ./cmd/... ./internal/... ./features -count=1`
--- Removing the sample: `docs/count-sample.md`, applying `docs/count-sample.patch`;
--  Template check runs those steps on a render.
+-- Remove it: `docs/count-sample.md`.
  
  ## Release
  

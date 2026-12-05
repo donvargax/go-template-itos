@@ -20,14 +20,12 @@ test command. Add an entry for each slice or domain; say where to look, not what
 
 ## Count slice
 
-- Start: `internal/slices/count/command/count.go`, the `Query` and handler, with `classify.go`
-  and `input.go`; `.../count/stdin`, the adapter for `-`.
+- Start: `internal/slices/count/command/count.go`, `classify.go`, `input.go`; `.../count/stdin`, the adapter for `-`.
 - UI: `internal/cli/cli.go`; `cmd/go-template-itos/main.go` assembles.
 - Scenarios: `features/*.feature`, steps in `features/steps.go`, run by `cmd`'s
   `scenarios_test.go` and `features/features_test.go`.
 - Test: `go test ./cmd/... ./internal/... ./features -count=1`
-- Removing the sample: `docs/count-sample.md`, applying `docs/count-sample.patch`;
-  Template check runs those steps on a render.
+- Remove it: `docs/count-sample.md`.
 
 ## Release
 
