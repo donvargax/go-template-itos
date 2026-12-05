@@ -1897,5 +1897,39 @@
     commit, since it reads the sums file at its own pinned commit. tools/bin/pinned's itos-cc
     (mutation and explore) stays at its version: out of scope. Prove it with the push runs of
     stack/go and go/cli green, the install step logging itos-cc 0.58.1.
+- id: T-95
+  type: docs
+  title: Search upstream before adding a check
+  why: >
+    For #28, put the proposal rule in AGENTS.md and link it from the guide where checks are added.
+    Name the closest upstream tool, its configuration and the gap. Pin a maintained tool or extend
+    one. A new program under tools/ requires a decision record explaining why upstream cannot cover
+    it. Start new checks report-only and inspect their findings before making them block.
   done_when:
-    - run: sh -c 'test ! -f go.mod || grep -q "itos-cc-0.58.1-linux-amd64.tar.gz" .github/go-ci/itos-cc.sha256'
+    - run: grep -Fq '## Adding checks' AGENTS.md && grep -Fq 'AGENTS.md#adding-checks' docs/engineering.md
+- id: T-96
+  type: build
+  title: Configure rendered projects with anti-slop init and upstream release tools
+  why: >
+    For #26, run anti-slop v0.1.17 init during setup using the declared roles present in each Go
+    combination. Preserve the tracked configuration when init merges it. Replace generic programs
+    shipped to projects with versioned upstream tools, git-cliff and svu for release notes and
+    versioning, and go-licenses for notices. Keep the release contract including breaking removals,
+    no-release ranges, linked dependency changes and attestations. Verify both fresh renders, hooks,
+    locked installation, CI, nightly and CLI release acceptance. Per-package floors and merged
+    scenario coverage await upstream and are outside this task.
+  done_when:
+    - run: grep -Fq 'anti-slop' itos-template.yaml && grep -Fq 'svu' itos-template.yaml .github/workflows/release.yml && grep -Fq 'git-cliff' itos-template.yaml .github/workflows/release.yml
+- id: T-97
+  type: test
+  title: Prove the documented count removal on a fresh CLI project
+  why: >
+    For the second half of #27, keep the sample in a default render. Give the person repeatable
+    steps to remove its commands, fixtures, dependencies, docs, roles and mutation exceptions. Run
+    those same steps on a fresh Go CLI render in Template check. With zero domain packages, build
+    and run every generic CLI and completion scenario with the existing IDs and assertions, verify
+    the release acceptance cases and the nightly checks. Standalone modules must build with
+    -mod=readonly. Use the upstream check configuration delivered for #26. Do not add per-package
+    floors.
+  done_when:
+    - run: grep -Fq 'remove-count' .github/workflows/template-check.yml && grep -Fq 'remove-count' itos-template.yaml
