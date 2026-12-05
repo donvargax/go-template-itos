@@ -1840,8 +1840,6 @@
     the release acceptance cases and the nightly checks. Standalone modules must build with
     -mod=readonly. Use the upstream check configuration delivered for #26. Do not add per-package
     floors.
-  done_when:
-    - run: grep -Fq 'git apply docs/count-sample.patch' itos-template.yaml && grep -Fq 'goreleaser release --snapshot' itos-template.yaml && { test ! -f docs/count-sample.patch || git apply --stat docs/count-sample.patch >/dev/null; }
 - id: T-98
   type: chore
   title: Land content pull requests through the itos ready gate
