@@ -63,6 +63,7 @@ stacks:
           if [ -d cmd ]; then set -- "$@" --roles 'cmd=cmd/**'; fi;
           exec go run github.com/donvargaxdev/anti-slop/cmd/anti-slop@v0.1.17 init "$@"
       - [git, diff, --exit-code, --, mise.toml, mise.lock, anti-slop.yaml, .golangci.yml, .custom-gcl.yml, .reviewdog.yml, .vale.ini]
+      - [go, mod, tidy]
       - [mise, install, --locked]
       - [mise, -E, project, install, --locked]
       - [sh, -c, "! gofmt -l internal | grep ."]
