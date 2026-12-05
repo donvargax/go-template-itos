@@ -20,6 +20,16 @@ The command line's contract and rules are in `docs/CLI.md`.
 
 Do the work yourself and start no other agents.
 
+## Adding checks
+
+- Before proposing a check, try the closest rule in an upstream linter or maintained tool.
+  Name the rule, the configuration you tried and a case it still misses.
+- Pin the upstream tool or add the missing behavior to a maintained shared tool. A new
+  program under `tools/` requires a decision record naming the upstream options you tried
+  and why none fits.
+- Run a new check in report-only mode first. Review what it catches and what it flags in
+  error before making it block a commit or pull request.
+
 ## Changes and commits
 
 - Specify behavior before building it. The command line's features and fixes follow its
