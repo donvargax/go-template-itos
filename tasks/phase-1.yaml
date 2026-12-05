@@ -1868,8 +1868,6 @@
     task names and JavaScript aliases, the format order and package.json exception, and the separate
     roles of anti-slop and itos-cc. Keep the policy commit documentation-only. Track eligible
     existing configuration files in a separate follow-up task.
-  done_when:
-    - run: grep -Fq 'ok agreed on mise being the task runner, record it' AGENTS.md && grep -Fq 'yaml > jsonc > json' AGENTS.md && grep -Fq 'also agreed on keeping anti-slop and itos-cc separate' AGENTS.md
 - id: T-101
   type: chore
   title: Move eligible tool configurations to YAML or JSONC

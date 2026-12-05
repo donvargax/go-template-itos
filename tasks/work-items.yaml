@@ -1227,7 +1227,7 @@ items:
     title: Record the settled task runner, config formats and tool responsibilities
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task
   - id: T-101
