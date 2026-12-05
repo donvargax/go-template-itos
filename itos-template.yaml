@@ -10,13 +10,11 @@ checks:
   # The credential scan every render passes first, with the gitleaks mise.toml pins as the
   # other tools are. Marking it is what tells itos-template check that
   # the template scans its renders for credentials, so it stops warning.
-  - {run: [sh, -c, 'mise install --locked && mise exec -- gitleaks dir . --redact'], scans: [credentials]}
+  - {run: [sh, -c, 'mise trust --all && mise install --locked && mise exec -- gitleaks dir . --redact'], scans: [credentials]}
 
 # Each stack's and feature's list is the plan its branch's itos.yaml runs, less
-# its itos commands. tools/bin/architecture-check follows golangci-lint, as it
-# does there: it runs go test over fixtures the custom linter must refuse or
-# allow, so a render proves its import boundaries still catch what they should,
-# not only that its own code passes them.
+# its itos commands. The import-boundary graph check and its fixtures run in the template's own
+# CI (go-architecture.yml and tools/), not in a render.
 stacks:
   - name: go
     # What new prints for the person to run in the made project, never running it. The mv
@@ -58,7 +56,7 @@ stacks:
           if [ -d internal/slices/count ]; then set -- "$@" --roles 'slices:count=internal/slices/count/**'; fi;
           if [ -d cmd ]; then set -- "$@" --roles 'cmd=cmd/**'; fi;
           exec go run github.com/donvargaxdev/anti-slop/cmd/anti-slop@v0.1.17 init "$@"
-      - [git, diff, --exit-code, --, mise.toml, mise.lock, anti-slop.yaml, .golangci.yml, .custom-gcl.yml, .reviewdog.yml, .vale.ini, .anti-slop]
+      - [git, diff, --exit-code, --, mise.toml, mise.lock, anti-slop.yaml, .golangci.yml, .custom-gcl.yml, .reviewdog.yml, .vale.ini]
       - [mise, install, --locked]
       - [mise, -E, project, install, --locked]
       - [sh, -c, "! gofmt -l internal | grep ."]
@@ -68,11 +66,9 @@ stacks:
       - [go, mod, tidy, -diff]
       - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run --disable anti-slop,funlen,usetesting ./...']
       - [sh, -c, 'git update-ref refs/remotes/origin/main HEAD && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && mise run lint']
-      - [tools/bin/architecture-check]
       - [go, tool, actionlint]
       - [mise, exec, --, govulncheck, -test, ./...]
       - [go, test, ./...]
-      - [tools/bin/domain-coverage]
       - [mise, run, coverage]
       - - sh
         - -c
@@ -88,7 +84,7 @@ features:
   - name: cli
     stack: go
     checks:
-      - [git, diff, --exit-code, --, mise.toml, mise.lock, anti-slop.yaml, .golangci.yml, .custom-gcl.yml, .reviewdog.yml, .vale.ini, .anti-slop]
+      - [git, diff, --exit-code, --, mise.toml, mise.lock, anti-slop.yaml, .golangci.yml, .custom-gcl.yml, .reviewdog.yml, .vale.ini]
       - [mise, install, --locked]
       - [mise, -E, project, install, --locked]
       - [mise, -E, release, install, --locked]
@@ -101,11 +97,9 @@ features:
       - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run --disable anti-slop,funlen,usetesting ./...']
       - [sh, -c, 'git update-ref refs/remotes/origin/main HEAD && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && mise run lint']
       - [mise, -E, release, exec, --, goreleaser, check]
-      - [tools/bin/architecture-check]
       - [go, tool, actionlint]
       - [mise, exec, --, govulncheck, -test, ./...]
       - [go, test, ./cmd/..., ./internal/...]
-      - [tools/bin/domain-coverage]
       - [go, test, ./features, -count=1]
       - [mise, run, coverage]
       - - sh
@@ -135,6 +129,12 @@ questions:
 
 template_only:
   - itos.yaml
+  # The template's own programs and the fixtures that exercise them (the graph check behind
+  # go-architecture.yml, the size caps, the scenario list): a render carries no generic program
+  # under tools/bin and runs the shared workflows at a pinned commit instead.
+  - tools
+  - .github/workflows/go-architecture.yml
+  - .github/workflows/go-nightly-explore.yml
   - tasks
   # The template's own license, the AGPL, and the section 7 permission that lets
   # a made project choose its terms (the template's decision 9): a render starts MIT with its
