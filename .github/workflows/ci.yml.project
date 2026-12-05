@@ -52,7 +52,6 @@ jobs:
         run: |
           git remote set-head origin --auto || git remote set-head origin "${GITHUB_BASE_REF:-${GITHUB_REF_NAME}}"
           mise run lint
-      - run: tools/bin/architecture-check
       # Git's config-based hooks, as a clone gets them from init's include.
       - name: Hooks
         run: |
@@ -90,6 +89,14 @@ jobs:
     with:
       go_test_env: RAPID_CHECKS=1
 
+  # The shared graph check (go-architecture.yml): the import arrows depguard cannot say, read
+  # against this project's roles, by the template's checker at the commit this is called at.
+  architecture:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    uses: donvargax/go-template-@itos@/.github/workflows/go-architecture.yml@ARCH_SHA
+    with:
+      template_sha: ARCH_SHA
+
   # What the shared workflow does not run: the domain's coverage floor and the mutation proof.
   proof:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
@@ -105,7 +112,7 @@ jobs:
         with:
           version: 2026.10.22
           install_args: --locked
-      - run: tools/bin/domain-coverage
+      - run: mise run coverage
       # Mutation runs fresh on each push, over the commits this run judges: from the pull
       # request's base or the push's before, seeded by it. A branch's first push (before is
       # all zeros) runs the packages with no --since, seeded by the head. The run is --report-only:
@@ -146,15 +153,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/go-toolchain
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        if: ${{ runner.os == 'Linux' }}
-        with:
-          version: 2026.10.22
-          install_args: --locked
       - name: Tests
         run: go test ${{ matrix.packages }} -count=1
         env:
           RAPID_CHECKS: 1
-      - name: Import boundary self-test
-        if: ${{ runner.os == 'Linux' }}
-        run: tools/bin/architecture-check
