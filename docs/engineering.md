@@ -111,6 +111,8 @@ upgrade them. Preserve license notices when harvesting proven infrastructure.
 
 ## What is enforced
 
+When adding a check, follow [Adding checks](../AGENTS.md#adding-checks).
+
 Keep the agent rules short. Put lasting design reasons beside the scenario, task, package
 or decision a reader will look at. Generate the machine-checkable rules from the actual
 project configuration; do not maintain a second list that silently disagrees with it.
