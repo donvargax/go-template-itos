@@ -1,0 +1,767 @@
+diff --git a/.golangci.yml b/.golangci.yml
+index 7953c0f..7b83392 100644
+--- a/.golangci.yml
++++ b/.golangci.yml
+@@ -308,15 +308,15 @@ linters:
+             - $all
+           deny:
+             - pkg: github.com/golang/mock
+-              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package, as internal/engine/counting/port/porttest does"
++              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package"
+             - pkg: go.uber.org/mock
+-              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package, as internal/engine/counting/port/porttest does"
++              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package"
+             - pkg: github.com/stretchr/testify/mock
+-              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package, as internal/engine/counting/port/porttest does"
++              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package"
+             - pkg: github.com/vektra/mockery
+-              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package, as internal/engine/counting/port/porttest does"
++              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package"
+             - pkg: github.com/maxbrunsfeld/counterfeiter
+-              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package, as internal/engine/counting/port/porttest does"
++              desc: "no mocking library: write an in-memory fake or stub of the port in its porttest package"
+         # Properties are unit tests of a domain: rapid comes in only in a
+         # domain package's own tests, not its code, its ports or porttest.
+         rapid:
+diff --git a/AGENTS.md b/AGENTS.md
+index d5e85c6..2aa54a3 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -3,7 +3,7 @@
+ If `TEMPLATE.md` exists, read it first: it holds what only this repository's own development
+ needs.
+ 
+-This project is a Go command line, `go-template-itos count`, over a private counting domain, with
++This project is a Go command line, `go-template-itos`, with
+ black-box scenarios in `features/` that godog runs against the built binary.
+ 
+ Where to start in each part of the code is in `MAP.md`. Read it first, then the architecture
+@@ -54,10 +54,7 @@ Do the work yourself and start no other agents.
+ - Code differing by OS takes the OS as a value. Build tags hold only a call unavailable on one
+   OS, with no mutation site; never branch on `runtime.GOOS` inside logic.
+ - Look for an existing library before building what one likely solves; settle the choice in
+-  the spec. The count example uses Go's standard-library whitespace tokenization, not a custom
+-  word parser.
+-- The additive counting property uses newline-terminated pieces. Arbitrary concatenation can
+-  join words and is not additive.
++  the spec.
+ - Treat every input as hostile: a file, a flag, an environment variable, a path or a checkout.
+ - No credentials in fixtures, logs or committed files. Go vulnerability checks are not
+   credential scans; the pinned gitleaks is, `tools/bin/pinned gitleaks dir . --redact`.
+diff --git a/MAP.md b/MAP.md
+index 458002a..351496e 100644
+--- a/MAP.md
++++ b/MAP.md
+@@ -3,31 +3,18 @@
+ Where to start in each part of the code: the files to read first, the fake for its port and the
+ test command. Add an entry for each slice or domain; say where to look, not what the code does.
+ 
+-## Counting
+-
+-- Start: `internal/engine/counting/domain/count.go`, the domain, and `port/files.go`, the `Files`
+-  port it reads through.
+-- Adapter: `disk/files.go`, the read-only disk implementation.
+-- Fake: `port/porttest/files.go`, the in-memory `Files`; `files_contract.go`, the contract the
+-  fake and the disk adapter both pass.
+-- Test: `go test ./internal/engine/counting/...`
+-
+ ## Import rules
+ 
+ - Start: `.golangci.yml`, each package's role by its path, and `tools/architecture`, the graph
+   check for arrows depguard cannot hold; fixtures: `tools/testdata/architecture/cases.json`.
+ - Test: `tools/bin/architecture-check`.
+ 
+-## Count slice
++## CLI
+ 
+-- Start: `internal/slices/count/command/count.go`, the `Query` and handler, with `classify.go`
+-  and `input.go`; `.../count/stdin`, the adapter for `-`.
+ - UI: `internal/cli/cli.go`; `cmd/go-template-itos/main.go` assembles.
+ - Scenarios: `features/*.feature`, steps in `features/steps.go`, run by `cmd`'s
+   `scenarios_test.go` and `features/features_test.go`.
+ - Test: `go test ./cmd/... ./internal/... ./features -count=1`
+-- Removing the sample: `docs/count-sample.md`, run by `tools/bin/remove-count` from
+-  `tools/count-sample.patch`; Template check runs it on a render.
+ 
+ ## Release
+ 
+diff --git a/README.md b/README.md
+index e42318f..2989a96 100644
+--- a/README.md
++++ b/README.md
+@@ -2,22 +2,11 @@
+ 
+ go-template-itos is a command line, built from the Go module
+ `github.com/itos-corp/go-template-itos` and maintained by itos-corp.
+-`go-template-itos count <file>` counts a file's lines and words, `-` for standard input, and
+-prints the counts for a person or one JSON object with `--json`.
+-To remove this sample before your first command, follow [docs/count-sample.md](docs/count-sample.md).
+ 
+ ## What it does
+ 
+-`internal/engine/counting` is the private counting engine beneath the command, with a domain, a
+-Files port, a disk adapter and an in-memory fake; `internal/slices/count` is the `count`
+-command's slice, and
+ `internal/cli` is the UI that turns a typed failure into an exit code and stops a command on
+-Ctrl-C, exit 130. Lines are logical text lines separated by LF; CRLF is one separator, and a
+-nonempty final line without a newline counts. Empty input has zero lines. Words are runs
+-separated by Unicode whitespace, using Go's standard library; punctuation does not split a word.
+-Thus `hello-world` is one word. The domain has no JSON, flags or exit codes, and file access is
+-read-only through its port. Its additive property uses newline-terminated pieces to preserve
+-word boundaries.
++Ctrl-C, exit 130.
+ 
+ The public behaviour lives in [features/](features/README.md) as scenarios, which godog runs
+ in process against the ports' fakes, and against the binary the harness builds for the platform
+diff --git a/cmd/go-template-itos/main.go b/cmd/go-template-itos/main.go
+index 74a4e27..f3c58e5 100644
+--- a/cmd/go-template-itos/main.go
++++ b/cmd/go-template-itos/main.go
+@@ -1,16 +1,14 @@
+-// Command go-template-itos counts the lines and words of a file or of
+-// standard input. It runs alone, as go-template-itos.
++// Command go-template-itos is a command line. It runs alone, as go-template-itos.
+ //
+ // kong declares the command line: the flags and commands are the fields of
+ // commandLine, each switch with its --no- pair and its environment variable.
+ // The main output goes to stdout; logs, structured, and errors go to stderr.
+ //
+-// main only assembles: the count command is a slice, its kong struct and its
+-// handler in a package of its own (internal/count), and main makes the
+-// context an interrupt cancels, gives the slice its adapters (internal/stdin, falling back on
+-// internal/disk), parses the command line, runs the one it names through the
+-// UI the slices share (internal/cli) and exits with the code that slice
+-// returns. The UI imports nothing of ours: main hands it each slice's
++// main only assembles: each command is a slice, its kong struct and its
++// handler in a package of its own, and main makes the context an interrupt
++// cancels, gives the slice its adapters, parses the command line, runs the
++// one it names through the UI the slices share (internal/cli) and exits with
++// the code that slice returns. The UI imports nothing of ours: main hands it each slice's
+ // classifier, which turns that slice's failures into problems. A usage error
+ // or an unknown command, which kong finds before any slice runs, is the one
+ // failure main reports itself, through that UI, as the problem
+@@ -31,10 +29,6 @@ import (
+ 	"golang.org/x/term"
+ 
+ 	"github.com/itos-corp/go-template-itos/internal/cli"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/disk"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-	count "github.com/itos-corp/go-template-itos/internal/slices/count/command"
+-	"github.com/itos-corp/go-template-itos/internal/slices/count/stdin"
+ 	"github.com/itos-corp/go-template-itos/internal/version"
+ )
+ 
+@@ -49,7 +43,6 @@ type commandLine struct {
+ 	// and no environment variable.
+ 	ShowVersion kong.VersionFlag `name:"version" help:"Print the version and the commit it was built from, and exit."`
+ 
+-	Count      count.CLI      `cmd:"" help:"Count the lines and words of a file, or of standard input."`
+ 	Version    cli.Version    `cmd:"" help:"Print the version and the commit it was built from."`
+ 	Completion cli.Completion `cmd:"" help:"Print a shell completion script."`
+ 	Complete   struct{}       `cmd:"" name:"__complete" hidden:""`
+@@ -75,12 +68,10 @@ func main() {
+ // that serve it. diskAdapters binds the real ones for main; a test binds
+ // porttest's fakes (scenarios_test.go), and TestEveryPortIsBoundOnDiskAndInProcess
+ // holds both to every field, so a new port is bound in each before it passes.
+-type adapters struct {
+-	Files port.Files
+-}
++type adapters struct{}
+ 
+ // diskAdapters is every port bound to the real adapter.
+-func diskAdapters() adapters { return adapters{Files: disk.Files{}} }
++func diskAdapters() adapters { return adapters{} }
+ 
+ // run parses args and runs what they name, returning the exit code. With no
+ // arguments at all there is nothing to run and no implicit action to run in
+@@ -91,12 +82,10 @@ func diskAdapters() adapters { return adapters{Files: disk.Files{}} }
+ // what main exits with, so a test can read what a run printed.
+ //
+ // ctx, the UI and each slice's handler are kong's bindings, so a command's
+-// Run is handed them by type: the count command's handler reads through the
+-// stdin adapter, which falls back on the files port a is given (the disk, in
+-// main), so no adapter imports another.
+-func run(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Writer, a adapters) int {
++// Run is handed them by type.
++func run(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Writer, _ adapters) int {
+ 	slog.SetDefault(logger(stderr))
+-	ui := &cli.UI{In: in, Stdout: stdout, Stderr: stderr, Classifiers: []cli.Classifier{count.Classify}}
++	ui := &cli.UI{In: in, Stdout: stdout, Stderr: stderr}
+ 	if len(args) == 0 {
+ 		args = []string{"--help"}
+ 	}
+@@ -104,12 +93,12 @@ func run(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Wri
+ 	var c commandLine
+ 	parser, err := kong.New(&c, append(cli.Flags(),
+ 		kong.Name(programName),
+-		kong.Description("Count the lines and words of a file, or of standard input."),
++		kong.Description("A command line."),
+ 		kong.Writers(stdout, stderr),
+ 		kong.Exit(func(code int) { stopped = code }),
+ 		kong.Vars{"version": version.Text(programName)},
+ 		kong.BindTo(ctx, (*context.Context)(nil)),
+-		kong.Bind(ui, count.Handler{Files: stdin.Files{Fallback: a.Files, In: in}}),
++		kong.Bind(ui),
+ 	)...)
+ 	if err != nil {
+ 		// A model kong refuses is a bug, reported as one.
+@@ -130,13 +119,6 @@ func run(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Wri
+ 		return ui.Emit(wantsJSON(args), []*cli.Problem{cli.ParseProblem(err)})
+ 	}
+ 	switch command, _, _ := strings.Cut(parsed.Command(), " "); command {
+-	case "count":
+-		out, err := parsed.Call(c.Count.Run)
+-		if err != nil {
+-			// Run asks for something nothing bound: a bug.
+-			return ui.Fail(err, c.Count.JSON)
+-		}
+-		return out[0].(int)
+ 	case "version":
+ 		// What --version prints, as kong prints it, or with --json the
+ 		// version and commit that text is made of.
+@@ -177,6 +159,6 @@ func logger(w io.Writer) *slog.Logger {
+ 	return slog.New(slog.NewJSONHandler(w, opts))
+ }
+ 
+-// itos-cc mutation: 19 killed, 1 survived, 1 uncovered
+-// survived: line 118 `>` → `>=` in run
++// itos-cc mutation: 17 killed, 1 survived, 1 uncovered
++// survived: line 107 `>` → `>=` in run
+ // end itos-cc mutation
+diff --git a/cmd/go-template-itos/main_test.go b/cmd/go-template-itos/main_test.go
+index 61b03c1..f7adc3f 100644
+--- a/cmd/go-template-itos/main_test.go
++++ b/cmd/go-template-itos/main_test.go
+@@ -14,7 +14,7 @@ import (
+ 	"github.com/itos-corp/go-template-itos/internal/version"
+ )
+ 
+-// The logs are held here: a run is quiet by default, and nothing count
++// The logs are held here: a run is quiet by default, and nothing it
+ // logs below a warning, so no scenario sees a log line.
+ 
+ // A warning to a writer that is not a terminal is one JSON object, with its
+@@ -123,9 +123,9 @@ func TestWantsJSONReadsTheLastJSONFlagBeforeDashDash(t *testing.T) {
+ 		want bool
+ 	}{
+ 		{nil, false},
+-		{[]string{"count", "--bogus"}, false},
+-		{[]string{"count", "--json"}, true},
+-		{[]string{"--json=true", "count"}, true},
++		{[]string{"version", "--bogus"}, false},
++		{[]string{"version", "--json"}, true},
++		{[]string{"--json=true", "version"}, true},
+ 		{[]string{"--json", "--no-json"}, false},
+ 		{[]string{"--json", "--json=false"}, false},
+ 		{[]string{"--no-json", "--json"}, true},
+@@ -145,7 +145,7 @@ func TestRunWithNoArgumentsPrintsTheHelpAndSucceeds(t *testing.T) {
+ 	if code := run(t.Context(), nil, strings.NewReader(""), &stdout, &stderr, diskAdapters()); code != 0 {
+ 		t.Fatalf("run with no arguments returned %d, want 0", code)
+ 	}
+-	for _, want := range []string{"count", "version", "completion"} {
++	for _, want := range []string{"version", "completion"} {
+ 		if !strings.Contains(stdout.String(), want) {
+ 			t.Errorf("the help does not name %q\n%s", want, stdout.String())
+ 		}
+@@ -166,9 +166,9 @@ func TestRunReportsAParseFailureAsAUsageOrUnknownCommandExit(t *testing.T) {
+ 		rule   string
+ 		stderr string
+ 	}{
+-		{[]string{"count"}, 80, "args.missing", "go-template-itos: count needs <file>."},
+-		{[]string{"count", "f", "--bogus"}, 80, "flags.unknown", "go-template-itos: count takes no flag --bogus."},
+-		{[]string{"coun"}, 81, "command.unknown", `go-template-itos: there is no command "coun". Did you mean 'count'?`},
++		{[]string{"version", "extra"}, 80, "args.unexpected", "go-template-itos: version takes no arguments"},
++		{[]string{"version", "--bogus"}, 80, "flags.unknown", "go-template-itos: version takes no flag --bogus."},
++		{[]string{"versio"}, 81, "command.unknown", `go-template-itos: there is no command "versio". Did you mean 'version'?`},
+ 	} {
+ 		var stdout, stderr bytes.Buffer
+ 		if code := run(t.Context(), c.args, strings.NewReader(""), &stdout, &stderr, diskAdapters()); code != c.code {
+@@ -195,7 +195,7 @@ func TestRunOfCompleteAnswersFromTheModelWithoutRunningACommand(t *testing.T) {
+ 	if code := run(t.Context(), []string{"__complete", ""}, strings.NewReader(""), &stdout, &stderr, diskAdapters()); code != 0 {
+ 		t.Fatalf("run of __complete returned %d, want 0", code)
+ 	}
+-	for _, want := range []string{"count", "version", "completion"} {
++	for _, want := range []string{"version", "completion"} {
+ 		if !strings.Contains(stdout.String(), want) {
+ 			t.Errorf("__complete does not offer %q\n%s", want, stdout.String())
+ 		}
+@@ -237,29 +237,3 @@ func TestRunOfVersionJSONGivesTheBuildsVersionAndCommit(t *testing.T) {
+ 		t.Errorf("commit = %v (present %v), want %q", commit, has, want)
+ 	}
+ }
+-
+-// A line longer than any reader's token limit is still one line and is
+-// counted whole, so the answer does not depend on the length of a line.
+-func TestCountReadsALineWholePastAnyTokenLimit(t *testing.T) {
+-	dir := t.TempDir()
+-	path := filepath.Join(dir, "long.txt")
+-	if err := os.WriteFile(path, []byte(strings.Repeat("x", 100000)+"\n"), 0o600); err != nil {
+-		t.Fatal(err)
+-	}
+-	var stdout, stderr bytes.Buffer
+-	code := run(t.Context(), []string{"count", path, "--json"}, strings.NewReader(""), &stdout, &stderr, diskAdapters())
+-	if code != 0 {
+-		t.Fatalf("run of count returned %d: %s", code, stderr.String())
+-	}
+-	// The file is written as JSON writes it, whose escaping is the encoder's
+-	// and not this test's: a Windows path holds backslashes, and the answer a
+-	// script reads is the one with them escaped.
+-	name, err := json.Marshal(path)
+-	if err != nil {
+-		t.Fatal(err)
+-	}
+-	want := `{"schema":1,"ok":true,"file":` + string(name) + `,"lines":1,"words":1}` + "\n"
+-	if got := stdout.String(); got != want {
+-		t.Errorf("standard output = %q, want %q", got, want)
+-	}
+-}
+diff --git a/cmd/go-template-itos/scenarios_test.go b/cmd/go-template-itos/scenarios_test.go
+index 17cda2c..0047411 100644
+--- a/cmd/go-template-itos/scenarios_test.go
++++ b/cmd/go-template-itos/scenarios_test.go
+@@ -11,13 +11,11 @@ import (
+ 	"github.com/cucumber/godog"
+ 
+ 	"github.com/itos-corp/go-template-itos/features"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port/porttest"
+ )
+ 
+ // The feature files run in process (decision 14): the steps of package
+ // features, through a driver that keeps every file in memory and runs
+-// go-template-itos through run with buffers and porttest's fake Files. This
++// go-template-itos through run with buffers. This
+ // is the default and builds no binary. The binary driver (features.TestFeatures)
+ // runs the same scenarios against the built program where CI opts in; a
+ // scenario only it can hold carries @binary-only and is left out here, never
+@@ -100,12 +98,8 @@ func (m *memory) Run(r features.Run) (features.Result, error) {
+ // inProcessAdapters is diskAdapters' twin: every port bound to porttest's
+ // fake over the memory. A new port is bound here by hand, and
+ // TestEveryPortIsBoundOnDiskAndInProcess fails until it is.
+-func (m *memory) inProcessAdapters() adapters {
+-	failures := map[string]port.ReadFailure{}
+-	for name := range m.folders {
+-		failures[name] = porttest.Unreadable(name)
+-	}
+-	return adapters{Files: porttest.Files{Data: m.files, Failures: failures}}
++func (*memory) inProcessAdapters() adapters {
++	return adapters{}
+ }
+ 
+ // cleanEnv unsets every GO_TEMPLATE_ITOS_ variable and sets the run's, and
+diff --git a/docs/CLI.md b/docs/CLI.md
+index e2e44cf..bf8d255 100644
+--- a/docs/CLI.md
++++ b/docs/CLI.md
+@@ -32,7 +32,7 @@ after it could be trusted: an interrupted run proves nothing, and a misused one
+ `internal/cli`'s `Precedence` holds the order and `ExitCode` applies it, and a code missing from
+ it is a defect of ours, exit 100. Only `internal/cli` turns problems into an exit code: a
+ domain's failures carry no code, rule or wording, and each slice's classifier,
+-`internal/slices/count/command/classify.go` for `count`, gives them theirs
++`classify.go` in its `command` package, gives them theirs
+ (`docs/architecture/08-crosscutting-concepts.md`).
+ 
+ ## Sources
+@@ -202,8 +202,8 @@ may repeat, but no command has one yet.
+ 
+ 35. Start each environment variable the CLI reads with `GO_TEMPLATE_ITOS_`, in uppercase with
+     underscores. Give one to a flag only where it is worth setting once for a shell, through
+-    kong's `env` tag. `GO_TEMPLATE_ITOS_JSON` is the one there is, read by `count` and
+-    `version`. (CLIG `#environment-variables`.)
++    kong's `env` tag. `GO_TEMPLATE_ITOS_JSON` is the one there is, read by every command
++    with `--json`. (CLIG `#environment-variables`.)
+ 36. Read settings in this order: flag, then environment variable, then configuration file. A flag
+     overrides its variable: `GO_TEMPLATE_ITOS_JSON=1` with `--no-json` prints the plain output.
+     There is no configuration file yet. (CLIG `#configuration`.)
+diff --git a/docs/architecture/04-solution-strategy.md b/docs/architecture/04-solution-strategy.md
+index d17c16e..63e84cd 100644
+--- a/docs/architecture/04-solution-strategy.md
++++ b/docs/architecture/04-solution-strategy.md
+@@ -9,16 +9,7 @@ never another slice.
+ flowchart TD
+   cmd["cmd/go-template-itos<br/>assembly"]
+   ui["internal/cli<br/>the UI every slice shares"]
+-  slice["internal/slices/count/command<br/>the slice"]
+-  sadp["internal/slices/count/stdin<br/>the slice's adapter"]
+-  domain["internal/engine/counting/domain"]
+-  port["internal/engine/counting/port<br/>and port/porttest"]
+-  adapter["internal/engine/counting/disk"]
+-  cmd --> ui & slice & sadp & adapter & domain & port
+-  slice --> ui & domain & port
+-  sadp --> port
+-  domain --> port
+-  adapter --> port
++  cmd --> ui
+ ```
+ 
+ An arrow is an import the rules allow. Every arrow not drawn is refused.
+@@ -29,7 +20,7 @@ An arrow is an import the rules allow. Every arrow not drawn is refused.
+   touches the disk, standard input or a process.
+ - **A slice is a command.** Its `command` package holds the command line, the `Query` of domain
+   values and the handler that calls the engine through its port. A second command is a new slice
+-  beside `count`, never an import of it.
++  beside the others, never an import of one.
+ - **`internal/cli` is the UI**. It imports nothing of the project's: it turns problems into
+   an exit code and prints the plain or JSON answer (decision 13), so no domain carries a code.
+ - **`cmd/go-template-itos` assembles** every package: the context, the interrupts, the adapters.
+diff --git a/docs/architecture/05-building-block-view.md b/docs/architecture/05-building-block-view.md
+index a0fbf41..161dff4 100644
+--- a/docs/architecture/05-building-block-view.md
++++ b/docs/architecture/05-building-block-view.md
+@@ -8,24 +8,13 @@ through their ports. `docs/go.md` lists the packages and the import rules that h
+ | --- | --- | --- | --- | --- |
+ | Assembly | `cmd/go-template-itos` | `main` and `run`: the context, the interrupts, the adapters, kong's bindings | everything of ours | `kong`; `architecture-check` lets it in |
+ | UI | `internal/cli` | `Precedence`, problems, flags, the JSON and plain answers, completion, interrupts | nothing of ours | `ui` |
+-| Slice | `internal/slices/count/command` | The `count` command line, its `Query` and `Handler`, `Classify` (its failures into problems) and `Input` (the checked argument) | `internal/cli`, engines, its own adapters | `command`, `architecture-check` |
+-| Slice adapter | `internal/slices/count/stdin` | Standard input for `-`; stops with `Cancelled`; hands any other path to a fallback | the engine's port | `adapter` |
+-| Domain | `internal/engine/counting/domain` | Counting of lines and words and its result | the standard library packages its rule lists, other engines | `domain` |
+-| Port | `internal/engine/counting/port` | `Files` and its sealed failures, `Missing`, `Unreadable` and `Cancelled` | the same short list; no `os` or `net` | `port`, `store-ports-io` |
+-| Fake and suite | `internal/engine/counting/port/porttest` | The in-memory `Files` and `FilesContract` | the standard library, engines | `porttest` |
+-| Engine adapter | `internal/engine/counting/disk` | Read-only disk access, OS errors turned into the port's failures | its engine's port | `adapter` |
+ | Features | `features` | The scenarios and the harness of both drivers | the harness's own packages | the scenarios, not lint |
+ 
+ `internal/version` says what the build is, and `internal/release` is the library of the release
+ tools in `tools/bin`. Neither is a command.
+ 
+-The domain reads through `Files`. A context reaches the port from the caller, first in each
+-call that uses it and carrying cancellation only (decision 7). The domain knows no flag, JSON or
+-exit code: `count` carries a command's values to the domain and counts nothing itself, and
+-`internal/cli` maps each failure to its exit code (decision 13). A second command reuses the
+-engine through its port, never `count`'s package. An interrupt cancels the context, and the
+-command exits 130 (decision 8).
+-
+-Line separators are LF, with CRLF counted once; a nonempty final unterminated line counts.
+-Words follow the standard-library Unicode-whitespace rule. No encoding detection or linguistic
+-word segmentation is performed. File data is not executed or changed.
++A context reaches a port from the caller, first in each call that uses it and carrying
++cancellation only (decision 7). A domain knows no flag, JSON or exit code, and `internal/cli`
++maps each failure to its exit code (decision 13). A second command reuses an engine through its
++port, never another slice's package. An interrupt cancels the context, and the command exits 130
++(decision 8).
+diff --git a/docs/architecture/08-crosscutting-concepts.md b/docs/architecture/08-crosscutting-concepts.md
+index 084b8fe..9520e8b 100644
+--- a/docs/architecture/08-crosscutting-concepts.md
++++ b/docs/architecture/08-crosscutting-concepts.md
+@@ -11,7 +11,7 @@ A port is an interface in its engine's `port` package, and each method takes a
+ a sealed set: an interface with an unexported marker method, annotated `//sumtype:decl`, its
+ kinds plain types that name what went wrong without an OS's own errors (`Missing`,
+ `Unreadable` and `Cancelled` for `Files`). Each slice has one classifier, `Classify` in
+-`internal/slices/count/command`, that gives every kind its problem in one switch;
++its `command` package, that gives every kind its problem in one switch;
+ gochecksumtype refuses the switch when a kind is left out. `cmd` hands the classifiers to
+ `internal/cli`, which imports no domain, and an error none claims is a bug, exit 100
+ (decision 13, and the opening of `docs/CLI.md`).
+@@ -70,7 +70,7 @@ is fixed in the work, never by weakening the check. Tools are pinned (`docs/upgr
+ 
+ 1. Specify it: `features/<command>.feature` and its steps in `features/steps.go`; commit the
+    steps red, scenarios `@wip`.
+-2. Add `internal/slices/<command>/command`, laid out as `internal/slices/count/command`:
++2. Add `internal/slices/<command>/command`, laid out as the layout in `docs/go.md`:
+    its kong struct, `Query`, `Handler` and `Classify`. Use engines through their ports.
+ 3. Bind it in `cmd/go-template-itos/main.go` and hand its classifier to the UI.
+ 4. Add a port to `adapters` on disk and in process if the command needs a new one.
+diff --git a/docs/go.md b/docs/go.md
+index d765874..2e5d9ba 100644
+--- a/docs/go.md
++++ b/docs/go.md
+@@ -15,26 +15,11 @@ is a slice that uses engines through their ports and never another slice.
+ - An engine is `internal/engine/<name>/{domain,port,port/porttest,<adapter>}`.
+ - A slice is `internal/slices/<cmd>/{command,domain,port,<adapter>}`.
+ 
+-The counting example is one engine, `internal/engine/counting`:
+-
+-- `domain` owns counting and its result, and reads input only through its port. A function that
+-  calls the port takes a `context.Context` first (decision 7); pure logic, such as counting
+-  bytes, takes none.
+-- `port` declares `Files` and its sealed set of failures: `Missing`, `Unreadable` and
+-  `Cancelled`. `Files.Read` takes the context first.
+-- `port/porttest` holds our in-memory fake of `Files` for the tests.
+-- `disk` is the adapter that reads real files and translates OS errors into the port's failures.
+-
+-The `count` command is one slice, `internal/slices/count`:
+-
+-- `command` is the command, named for it. Its kong struct and `Run` are the UI; its `Query`,
+-  carrying domain values, and `Handler.Handle(ctx, q)`, which only calls the engine through its
+-  port, are the application. `Run` assembling the `Query` from kong's flags is the one copy the
+-  layout accepts. `Classify` is the slice's classifier: it gives the port's failures their
+-  problems, so `internal/cli` need not know them. `Input` is the checked file argument.
+-- `stdin` is the slice's adapter of the engine's port: it reads standard input for `-`, stops
+-  with `Cancelled` once the context is done, and hands every other path to a fallback it is
+-  given. It imports nothing of ours but the port.
++A command that has an engine lays it out as above: `domain` owns the behaviour and reads input only
++through its port; `port` declares the port and its sealed failures and takes the context first
++(decision 7); `port/porttest` holds our in-memory fake and its contract suite; the adapter
++translates the outside world's errors into the port's failures. Its slice's `command` package
++holds the kong struct, `Run`, the `Query` and `Handler`, and `Classify`, the slice's classifier.
+ 
+ Around them:
+ 
+@@ -44,13 +29,13 @@ Around them:
+   flag from an unknown command by the fork's typed parse errors, and stops a command on Ctrl-C
+   (decision 8).
+ - `cmd/go-template-itos` assembles everything: it makes the context, feeds the interrupts to
+-  `internal/cli`, hands it each slice's classifier, gives `stdin` the disk as its fallback, and
++  `internal/cli`, hands it each slice's classifier, gives each slice its adapters, and
+   hands the context and the handler to `Run` through kong's bindings. It is the only place that knows every package.
+ - `internal/version` says what the build is, and `internal/release` is the library of the
+   release tools that `tools/bin/release-version` and `tools/bin/release-notes` run. Neither is
+   a command.
+ 
+-The domain is shared, not part of any command, so a second command reuses counting through its
++The domain is shared, not part of any command, so a second command reuses an engine through its
+ port without reaching into another command's package. A context carries cancellation and
+ deadlines only, always as the first parameter and never in a struct or as a value.
+ 
+@@ -125,32 +110,25 @@ under `internal/`, which no other module can import, so nothing outside reaches
+ 
+ | Edge                  | Input                                   | Checked value                                  | Where it is checked                                                                                  |
+ | --------------------- | --------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+-| Command line          | `count`'s file argument                 | `command.Input` (path, or `-` for stdin)       | `command.NewInput`, called by `Run`; an empty argument or one with a NUL byte is `count.input-invalid` |
+ | Command line          | `--json` and `--no-json`                | kong's bool, in the command's `CLI`          | `internal/cli`'s `Flags` mappers and hook: a value, or a second giving, is `flags.switch-value` or `flags.repeated` |
+ | Command line          | an unknown flag or command              | none: refused                                  | kong's parse, told by its typed errors in `internal/cli`'s `ParseProblem`: `flags.unknown`, `command.unknown` |
+ | Command line          | `completion`'s shell                    | kong's enum                                    | kong's `enum` tag, refused as a usage failure                                                        |
+ | Environment           | `GO_TEMPLATE_ITOS_JSON`                 | the same bool as `--json`                      | kong's `env` tag, through the same mappers; the variable is not the flag, so it is never given twice |
+-| Standard input        | the bytes behind `-`                    | `[]byte` from the Files port                   | `stdin.Files.Read`: a read that fails or is cancelled is a typed `port.ReadFailure`; the bytes are only counted, never interpreted |
+-| Files                 | the bytes of the named file             | `[]byte` from the Files port                   | `disk.Files.Read`: a missing or unreadable file is a typed `port.ReadFailure`                        |
+ | Build                 | the version and commit stamped by the linker | strings                                   | `internal/version`, which only prints them; none is parsed                                           |
+ 
+ ## Tests
+ 
+ The domain's unit tests use the `porttest` fake and assert results and typed failures.
+ The disk adapter's tests use real temporary files, since translating OS errors is what
+-the adapter does. The `count` slice's tests use the fake too, standard input being its `-`
+-key; reading standard input, and stopping when the context is done, is `internal/stdin`'s,
+-held by its own tests. The scenarios in `features/` run under two drivers (decision 14): in process by default, through
++the adapter does. A slice's tests use the fake too. The scenarios in `features/` run under two drivers (decision 14): in process by default, through
+ `cmd`'s `run` with buffers and the `porttest` fake, and as the built binary where
+ `GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1` is set, which CI sets. A scenario only the binary can
+ hold, an interrupt or the build's stamp, is tagged `@binary-only`. The binary driver interrupts the
+ program once it waits on an open standard input to show the 130 exit. A second Ctrl-C
+ ending the process at once is held by `internal/cli`'s unit tests, which feed it fake
+-interrupts on every system: `count` has no cleanup for a scenario to see skipped.
++interrupts on every system.
+ 
+-Properties use `pgregory.net/rapid` and live in the domain's tests. The counting property
+-joins newline-terminated pieces and checks that their counts add. Arbitrary concatenation
+-can join two words, so it is not promised to be additive. Every run sets
++Properties use `pgregory.net/rapid` and live in the domain's tests. Every run sets
+ `RAPID_CHECKS=1`: one new random case per property, as fast as an example test, with the
+ seed printed on failure. The nightly runs them at a thousand checks (below).
+ 
+@@ -178,9 +156,7 @@ with each platform's paths, shell and line endings.
+   `go-test-json-*` artifacts (`itos-cc tests report --nightly-red`), and a green night closes it.
+ 
+ A failure the nightly finds is fixed by a regression test, or by committing the fuzz input or the
+-property's fail file it printed, which every push then replays. `FuzzCount` in the counting
+-domain and `FuzzNewInput` in the count slice are the examples: add a target wherever hostile input
+-enters.
++property's fail file it printed, which every push then replays. Add a fuzz target wherever hostile input enters.
+ 
+ GitHub schedules a workflow from the default branch only. A project whose default branch has the
+ code gets the nightly from its `schedule`.
+diff --git a/docs/security.md b/docs/security.md
+index 952cc3c..9274e99 100644
+--- a/docs/security.md
++++ b/docs/security.md
+@@ -3,10 +3,8 @@
+ Do not put credentials in committed files, fixtures or logs. The project's owner and module
+ path identify a public project, not authentication data.
+ 
+-The counting domain accesses input through its Files port. Its disk adapter reads files without
+-executing or modifying their contents. It is not a filesystem sandbox; a caller must decide
+-which paths it permits. The `count` CLI reads the path its own arguments name and writes no
+-file, so what a script may read is the script's decision, not the binary's.
++The command line reads the paths and input its own arguments name and writes no file unless a
++command says so, so what a script may read is the script's decision, not the binary's.
+ 
+ Dependencies are locked with go.mod/go.sum and verified in CI. Tools keep their checked pins,
+ upstream identities, licenses and notices. Go's vulnerability scan examines used dependencies,
+diff --git a/features/README.md b/features/README.md
+index 8b0f5e6..c7a8db6 100644
+--- a/features/README.md
++++ b/features/README.md
+@@ -105,7 +105,7 @@ formatter (`name:file`) beside the pretty output, and a relative file is the mod
+ | `@smoke`          | In the smoke set every CI run includes: one live scenario of each feature file.      |
+ 
+ **IDs.** `<AREA>` is one word in capitals for the area of behaviour, and one feature file holds
+-one area: `COUNT` is `count.feature`, `CLI` is `cli.feature`, `COMPL` is `completion.feature`.
++one area: `CLI` is `cli.feature`, `COMPL` is `completion.feature`.
+ `<nn>` counts up within the area from `01`; a removed scenario's number is not given again. A new
+ area gets a new word and a new file.
+ 
+diff --git a/features/cli.feature b/features/cli.feature
+index 6bf5d9b..edba5ee 100644
+--- a/features/cli.feature
++++ b/features/cli.feature
+@@ -77,7 +77,7 @@ Feature: The command line
+     Then it exits with code 80
+     And its error output says "extra"
+ 
+-  # A script reads the version as JSON, as it reads count's: one object on one
++  # A script reads the version as JSON, as it reads any command's: one object on one
+   # line, schema 1, with the version and the commit the build was stamped with.
+   # A build that knows no commit leaves the commit key out, as its text has no
+   # second line; the harness always stamps one, so the unit tests show that.
+@@ -104,7 +104,7 @@ Feature: The command line
+     And the first line of its standard output is "go-template-itos" and the stamped version
+     And the second line of its standard output is "commit" and the stamped commit
+ 
+-  # As count's help does, version's names the shape of its --json object, so a
++  # As any command's help does, version's names the shape of its --json object, so a
+   # script's author needs no source to read it.
+   @ID-CLI-13 @T-34
+   Scenario: version's help names its JSON shape
+@@ -112,29 +112,6 @@ Feature: The command line
+     Then it exits with code 0
+     And its standard output says "--json prints one object: schema 1, ok true, version, and commit when the build knows it."
+ 
+-  # Decision 8: an interrupt cancels the command's context, so a command waiting on
+-  # its input stops promptly, and it exits 130 on every system, saying so once. The
+-  # step interrupts only once the binary waits on its input: os.Interrupt on Linux
+-  # and macOS, CTRL_BREAK_EVENT to the binary's own process group on Windows, which
+-  # Go reports as the same signal. The input is left open, so nothing but the
+-  # interrupt can end the wait.
+-  @ID-CLI-14 @cli-ctrl-c @binary-only
+-  Scenario: an interrupt while count waits on standard input exits 130 and says so
+-    When go-template-itos runs with "count -" and its standard input left open
+-    And it is interrupted while it waits
+-    Then it exits with code 130
+-    And its error output says "interrupted"
+-    And its standard output is empty
+-
+-  # Under --json the interrupt is a failure like any other: one object, ok false,
+-  # its problem's rule what a script matches on.
+-  @ID-CLI-15 @cli-ctrl-c @binary-only
+-  Scenario: an interrupt under --json prints the interrupted problem
+-    When go-template-itos runs with "count - --json" and its standard input left open
+-    And it is interrupted while it waits
+-    Then it exits with code 130
+-    And its JSON output names the problem "interrupted"
+-
+   # The problem names the command as it was written, in a key of its own beside the
+   # rule, so a script reads it without parsing a sentence, and the fix says the one
+   # meant. With --json nothing goes to stderr.
+diff --git a/features/completion.feature b/features/completion.feature
+index 7a87cb1..7ba8566 100644
+--- a/features/completion.feature
++++ b/features/completion.feature
+@@ -26,13 +26,6 @@ Feature: Shell completion
+     And its standard output lists "--json"
+     And the last line of its standard output is ":none"
+ 
+-  # count's argument is a path, so the shell is the one that knows the file names.
+-  @ID-COMPL-03 @count-cli
+-  Scenario: a command's argument is left to the shell's completion of file names
+-    When go-template-itos runs with "__complete count ''"
+-    Then it exits with code 0
+-    And the last line of its standard output is ":files"
+-
+   @ID-COMPL-04 @count-cli
+   Scenario Outline: completion prints a script for <shell> that asks go-template-itos
+     When go-template-itos runs with "completion <shell>"
+diff --git a/features/steps.go b/features/steps.go
+index 614eb0f..f07f3f3 100644
+--- a/features/steps.go
++++ b/features/steps.go
+@@ -189,22 +189,10 @@ func Initialize(sc *godog.ScenarioContext, d Driver) {
+ 	// The --json object, as a script reads it.
+ 	sc.Step(`^its JSON output gives the subject "([^"]*)" as "([^"]*)"$`, w.jsonGivesSubject)
+ 	sc.Step(`^its JSON output names the problem "([^"]*)"$`, w.jsonNamesProblem)
+-	sc.Step(`^its JSON output gives file "([^"]*)", (\d+) lines and (\d+) words$`, w.jsonGivesCounts)
+ 	sc.Step(`^its JSON output gives each problem a rule, a message and a fix$`, w.jsonProblemsComplete)
+ 	sc.Step(`^its JSON output gives the stamped version and commit$`, w.jsonGivesBuild)
+ 	sc.Step(`^its standard output is one line$`, w.stdoutIsOneLine)
+ 
+-	// The fixtures a scenario asks for. godog takes one parameter per
+-	// capturing group and none variadic, so the second text is its own
+-	// group, empty where the scenario names one.
+-	sc.Step(`^the file "([^"]*)" contains "([^"]*)"(?:, "([^"]*)")?$`, func(name, first, second string) error {
+-		texts := []string{first}
+-		if second != "" {
+-			texts = append(texts, second)
+-		}
+-		return w.fileContains(name, texts...)
+-	})
+-	sc.Step(`^the file "([^"]*)" holds a line of (\d+) characters$`, w.fileHoldsLine)
+ 	sc.Step(`^standard input holds "([^"]*)"$`, func(text string) error {
+ 		w.stdin = text
+ 		return nil
+@@ -302,21 +290,6 @@ func commandWords(line string) ([]string, error) {
+ 
+ // Fixture steps.
+ 
+-// fileContains writes name in the scenario's folder, one line per text the
+-// scenario named, each ending in the newline a text file's last line has.
+-func (w *world) fileContains(name string, texts ...string) error {
+-	if len(texts) == 0 || texts[0] == "" {
+-		return fmt.Errorf("the file %q is given no text to contain", name)
+-	}
+-	return w.d.Write(name, []byte(strings.Join(texts, "\n")+"\n"))
+-}
+-
+-// fileHoldsLine writes name holding one line of count characters, long
+-// enough to beat a token limit a reader might have, and no other line.
+-func (w *world) fileHoldsLine(name string, count int) error {
+-	return w.d.Write(name, []byte(strings.Repeat("x", count)+"\n"))
+-}
+-
+ // emptyFolder makes a folder in the scenario's folder.
+ func (w *world) emptyFolder(name string) error {
+ 	return w.d.Mkdir(name)
+@@ -406,32 +379,6 @@ func (w *world) jsonGivesSubject(key, value string) error {
+ 	return fmt.Errorf("no problem of the JSON output has %s %q\n%s", key, value, w.report())
+ }
+ 
+-// jsonGivesCounts is whether the success object's file is file, its lines
+-// the count and its words the count.
+-func (w *world) jsonGivesCounts(file string, lines, words int) error {
+-	object, err := w.json()
+-	if err != nil {
+-		return err
+-	}
+-	if object["ok"] != true {
+-		return fmt.Errorf("the JSON output's ok is %v, not true\n%s", object["ok"], w.report())
+-	}
+-	for _, want := range []struct {
+-		key  string
+-		got  any
+-		want any
+-	}{
+-		{"file", object["file"], file},
+-		{"lines", numberOf(object["lines"]), lines},
+-		{"words", numberOf(object["words"]), words},
+-	} {
+-		if want.got != want.want {
+-			return fmt.Errorf("the JSON output's %s is %v, not %v\n%s", want.key, want.got, want.want, w.report())
+-		}
+-	}
+-	return nil
+-}
+-
+ // jsonGivesBuild is whether the success object of version --json is schema
+ // 1 and ok, and gives the version and the commit the harness stamped.
+ func (w *world) jsonGivesBuild() error {
+@@ -485,10 +432,3 @@ func (w *world) jsonProblemsComplete() error {
+ 	}
+ 	return nil
+ }
+-
+-// numberOf is the number a decoded JSON value holds, a float64 as encoding/
+-// json decodes every number into.
+-func numberOf(value any) int {
+-	number, _ := value.(float64)
+-	return int(number)
+-}
+diff --git a/itos-cc.yaml b/itos-cc.yaml
+index c8a4ea0..4cd9cf8 100644
+--- a/itos-cc.yaml
++++ b/itos-cc.yaml
+@@ -7,7 +7,7 @@ mutation:
+   exceptions:
+     - file: cmd/go-template-itos/main.go
+       function: github.com/itos-corp/go-template-itos/cmd/go-template-itos#run
+-      hash: 525fa5930f26ac2d
++      hash: 9638d5231dc03688
+       line_in_function: 22
+       column: 15
+       original: '>'

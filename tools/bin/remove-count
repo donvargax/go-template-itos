@@ -1,0 +1,22 @@
+#!/bin/sh
+# remove-count: removes the count sample from a project made with the cli feature, as
+# docs/count-sample.md describes. It applies tools/count-sample.patch, which edits the files that
+# name the sample, deletes the sample's packages and scenarios, tidies the module and deletes
+# itself with its patch and its guide. Run it from a clean checkout; undo it with git.
+set -eu
+cd -- "$(dirname -- "$0")/../.."
+
+patch=tools/count-sample.patch
+if [ ! -f "$patch" ]; then
+	echo "remove-count: $patch is missing, so the sample is already removed or this project is not made with the cli feature" >&2
+	exit 1
+fi
+# A file the patch edits was changed since the project was made: say so before anything is touched.
+if ! git apply --check "$patch"; then
+	echo "remove-count: $patch does not apply to this checkout; follow the steps in docs/count-sample.md by hand" >&2
+	exit 1
+fi
+git apply "$patch"
+rm -rf internal/slices/count internal/engine/counting features/count.feature
+go mod tidy
+rm -f "$patch" docs/count-sample.md tools/bin/remove-count
