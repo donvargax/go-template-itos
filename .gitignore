@@ -5,3 +5,6 @@
 
 # Mutation results the pinned itos-cc writes while a check runs; CI judges a fresh run.
 /.metrics/
+
+# go-licenses' output for a release (mise run licenses), generated.
+/.anti-slop/release-licenses/

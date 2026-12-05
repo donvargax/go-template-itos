@@ -215,10 +215,10 @@ CI's `static` and `test` jobs run these checks in order:
 - Git's config-based hooks from `.anti-slop/hooks.gitconfig`: `git hook run pre-push` and
   `pre-commit` against a staged file that gofmt would change.
 - `mise run licenses`, which has go-licenses save the licenses of the modules the project links
-  beside the checkout, to `LICENSES_DIR` (`<project>.licenses`, set in `mise.release.toml`); CI
+  to `LICENSES_DIR` (`.anti-slop/release-licenses`, set in `mise.release.toml`); CI
   fails when it cannot find one, and every archive ships them as `third_party/licenses`. Not
-  init's `mise run notices`: that saves them inside the module, where go-arch-lint exits 1 on
-  the Go files some licenses come with and init lets no folder be left out.
+  init's `mise run notices`: that saves them to `third_party/licenses`, where go-arch-lint exits 1
+  on the Go files some licenses come with and init lets no folder be left out.
 - `mise exec -- gitleaks git --redact`, a credential scan of the commits a push or pull request
   brings.
 - The unit tests of `cmd` and `internal` with `RAPID_CHECKS=1`.
