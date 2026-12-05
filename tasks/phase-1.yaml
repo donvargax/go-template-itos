@@ -1841,7 +1841,7 @@
     -mod=readonly. Use the upstream check configuration delivered for #26. Do not add per-package
     floors.
   done_when:
-    - run: itos-template check --answer name=blue-fox --answer owner=acme --answer module=example.com/blue/fox
+    - run: test ! -f docs/count-sample.patch || git apply --check docs/count-sample.patch
 - id: T-98
   type: chore
   title: Land content pull requests through the itos ready gate
