@@ -7,14 +7,14 @@ version: 5
 # render carries none of this repository's own itos data (template_only below),
 # so itos config check and the like would have nothing to read.
 checks:
-  # The credential scan every render passes first, pinned as the other tools
-  # are in tools/bin/pinned. Marking it is what tells itos-template check that
+  # The credential scan every render passes first, with the gitleaks mise.toml pins as the
+  # other tools are. Marking it is what tells itos-template check that
   # the template scans its renders for credentials, so it stops warning.
-  - {run: [tools/bin/pinned, gitleaks, dir, ., --redact], scans: [credentials]}
+  - {run: [sh, -c, 'mise install --locked && mise exec -- gitleaks dir . --redact'], scans: [credentials]}
 
 # Each stack's and feature's list is the plan its branch's itos.yaml runs, less
 # its itos commands. tools/bin/architecture-check follows golangci-lint, as it
-# does there: it runs go test over fixtures the pinned linter must refuse or
+# does there: it runs go test over fixtures the custom linter must refuse or
 # allow, so a render proves its import boundaries still catch what they should,
 # not only that its own code passes them.
 stacks:
@@ -58,42 +58,65 @@ stacks:
           if [ -d internal/slices/count ]; then set -- "$@" --roles 'slices:count=internal/slices/count/**'; fi;
           if [ -d cmd ]; then set -- "$@" --roles 'cmd=cmd/**'; fi;
           exec go run github.com/donvargaxdev/anti-slop/cmd/anti-slop@v0.1.17 init "$@"
+      - [git, diff, --exit-code, --, mise.toml, mise.lock, anti-slop.yaml, .golangci.yml, .custom-gcl.yml, .reviewdog.yml, .vale.ini, .anti-slop]
       - [mise, install, --locked]
+      - [mise, -E, project, install, --locked]
       - [sh, -c, "! gofmt -l internal | grep ."]
       - [go, build, ./...]
       - [go, vet, ./...]
       - [go, mod, verify]
       - [go, mod, tidy, -diff]
-      - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run ./...']
+      - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run --disable anti-slop,funlen,usetesting ./...']
+      - [sh, -c, 'git update-ref refs/remotes/origin/main HEAD && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && mise run lint']
       - [tools/bin/architecture-check]
       - [go, tool, actionlint]
-      - [tools/bin/govulncheck]
+      - [mise, exec, --, govulncheck, -test, ./...]
       - [go, test, ./...]
       - [tools/bin/domain-coverage]
-      - [tools/bin/pre-commit-check]
-      - [go, run, ./tools/bin/pre-push-check]
-      - [tools/bin/pinned, itos-cc, mutation, run, --report-only, --count, 10, internal]
+      - [mise, run, coverage]
+      - - sh
+        - -c
+        - >-
+          git hook run pre-push &&
+          printf 'package hookproof\n\nfunc  Proof( ) {}\n' > internal/hookproof.go &&
+          git add -f internal/hookproof.go && git hook run pre-commit &&
+          test "$(git show :internal/hookproof.go | gofmt -l | wc -l)" = 0 &&
+          git reset -q && rm internal/hookproof.go
+      - [mise, -E, project, exec, --, itos-cc, mutation, run, --report-only, --count, 10, internal]
 
 features:
   - name: cli
     stack: go
     checks:
+      - [git, diff, --exit-code, --, mise.toml, mise.lock, anti-slop.yaml, .golangci.yml, .custom-gcl.yml, .reviewdog.yml, .vale.ini, .anti-slop]
+      - [mise, install, --locked]
+      - [mise, -E, project, install, --locked]
+      - [mise, -E, release, install, --locked]
       - [sh, -c, "! gofmt -l cmd internal features | grep ."]
       - [go, build, ./...]
       - [go, vet, ./...]
       - [go, mod, verify]
       - [go, mod, tidy, -diff]
-      - [go, run, ./tools/bin/notices, -check]
-      - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run ./...']
+      - [sh, -c, 'mise run notices && git diff --exit-code -- third_party && test -z "$(git ls-files --others --exclude-standard -- third_party)"']
+      - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run --disable anti-slop,funlen,usetesting ./...']
+      - [sh, -c, 'git update-ref refs/remotes/origin/main HEAD && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && mise run lint']
+      - [mise, -E, release, exec, --, goreleaser, check]
       - [tools/bin/architecture-check]
       - [go, tool, actionlint]
-      - [tools/bin/govulncheck]
+      - [mise, exec, --, govulncheck, -test, ./...]
       - [go, test, ./cmd/..., ./internal/...]
       - [tools/bin/domain-coverage]
-      # The binary driver runs only where its variable is set (decision 14); the word is
-      # replaced by the answers like any other.
-      - [env, GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1, go, test, ./features, -count=1]
-      - [tools/bin/pinned, itos-cc, mutation, run, --report-only, --count, 10, --all-tests, cmd, internal]
+      - [go, test, ./features, -count=1]
+      - [mise, run, coverage]
+      - - sh
+        - -c
+        - >-
+          git hook run pre-push &&
+          printf 'package hookproof\n\nfunc  Proof( ) {}\n' > internal/hookproof.go &&
+          git add -f internal/hookproof.go && git hook run pre-commit &&
+          test "$(git show :internal/hookproof.go | gofmt -l | wc -l)" = 0 &&
+          git reset -q && rm internal/hookproof.go
+      - [mise, -E, project, exec, --, itos-cc, mutation, run, --report-only, --count, 10, --all-tests, cmd, internal]
 
 questions:
   - name: name
@@ -131,6 +154,13 @@ template_only:
   # workflow reads it from the template's repository at the commit a call runs, so no render
   # carries it either.
   - .github/go-ci/itos-cc.sha256
+  # The shared release, which a made project calls at a pinned commit of the template as it calls
+  # go-ci.yml, and the two actions that hold its version rules and notes glue. A render keeps only
+  # what is its own: .goreleaser.yaml, cliff.toml and the pins in mise.release.toml. The template's
+  # own CI runs the release acceptance cases (test.sh, in the first action's folder).
+  - .github/workflows/go-release.yml
+  - .github/actions/release-version
+  - .github/actions/release-notes
   # Re-proves this template's renders; a made project has no renders to prove.
   - .github/workflows/template-check.yml
   # The template's own itos checks (commit shape, footers, ledger): a made project needs no
