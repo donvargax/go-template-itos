@@ -93,9 +93,9 @@ jobs:
   # against this project's roles, by the template's checker at the commit this is called at.
   architecture:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    uses: donvargax/go-template-@itos@/.github/workflows/go-architecture.yml@ARCH_SHA
+    uses: donvargax/go-template-@itos@/.github/workflows/go-architecture.yml@337bf4139e3e8e7bd07039ce18f2b64c8c4e77c4
     with:
-      template_sha: ARCH_SHA
+      template_sha: 337bf4139e3e8e7bd07039ce18f2b64c8c4e77c4
 
   # What the shared workflow does not run: the domain's coverage floor and the mutation proof.
   proof:
