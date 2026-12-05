@@ -1,5 +1,55 @@
+diff --git a/.anti-slop/go-arch-lint.yml b/.anti-slop/go-arch-lint.yml
+index cedad0a..72dcade 100644
+--- a/.anti-slop/go-arch-lint.yml
++++ b/.anti-slop/go-arch-lint.yml
+@@ -6,22 +6,10 @@ allow:
+ exclude:
+   - ".anti-slop"
+ components:
+-  "slice-count":
+-    in:
+-      - "internal/slices/count/command"
+-      - "internal/slices/count/stdin"
+-  "role-domain":
+-    in:
+-      - "internal/engine/counting/domain"
+-      - "internal/engine/counting/port"
+-  "role-adapters":
+-    in:
+-      - "internal/engine/counting/disk"
+   "unassigned":
+     in:
+       - "features"
+       - "internal/cli"
+-      - "internal/engine/counting/port/porttest"
+       - "internal/version"
+       - "third_party/licenses/github.com/hashicorp/go-immutable-radix"
+       - "third_party/licenses/github.com/hashicorp/go-memdb"
+@@ -35,22 +23,6 @@ components:
+     in:
+       - "cmd/go-template-itos"
+ deps:
+-  "slice-count":
+-    mayDependOn:
+-      - "slice-count"
+-      - "role-domain"
+-      - "role-adapters"
+-      - "unassigned"
+-  "role-domain":
+-    mayDependOn:
+-      - "role-domain"
+-      - "role-adapters"
+-      - "unassigned"
+-  "role-adapters":
+-    mayDependOn:
+-      - "role-domain"
+-      - "role-adapters"
+-      - "unassigned"
+   "unassigned":
+     anyProjectDeps: true
+   "role-cmd":
 diff --git a/AGENTS.md b/AGENTS.md
-index d5e85c6..2aa54a3 100644
+index c8ad07b..79cc92e 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -3,7 +3,7 @@
@@ -11,7 +61,7 @@ index d5e85c6..2aa54a3 100644
  black-box scenarios in `features/` that godog runs against the built binary.
  
  Where to start in each part of the code is in `MAP.md`. Read it first, then the architecture
-@@ -54,10 +54,7 @@ Do the work yourself and start no other agents.
+@@ -57,10 +57,7 @@ Do the work yourself and start no other agents.
  - Code differing by OS takes the OS as a value. Build tags hold only a call unavailable on one
    OS, with no mutation site; never branch on `runtime.GOOS` inside logic.
  - Look for an existing library before building what one likely solves; settle the choice in
@@ -22,9 +72,9 @@ index d5e85c6..2aa54a3 100644
 +  the spec.
  - Treat every input as hostile: a file, a flag, an environment variable, a path or a checkout.
  - No credentials in fixtures, logs or committed files. Go vulnerability checks are not
-   credential scans; the pinned gitleaks is, `tools/bin/pinned gitleaks dir . --redact`.
+   credential scans; the pinned gitleaks is, `mise exec -- gitleaks dir . --redact`.
 diff --git a/MAP.md b/MAP.md
-index 2425605..351496e 100644
+index 063d4ea..e308985 100644
 --- a/MAP.md
 +++ b/MAP.md
 @@ -3,31 +3,18 @@
@@ -61,7 +111,7 @@ index 2425605..351496e 100644
  ## Release
  
 diff --git a/README.md b/README.md
-index e42318f..2989a96 100644
+index 32643b5..f6daf11 100644
 --- a/README.md
 +++ b/README.md
 @@ -2,22 +2,11 @@
@@ -88,6 +138,19 @@ index e42318f..2989a96 100644
  
  The public behaviour lives in [features/](features/README.md) as scenarios, which godog runs
  in process against the ports' fakes, and against the binary the harness builds for the platform
+diff --git a/anti-slop.yaml b/anti-slop.yaml
+index eaa69fd..c21a1e4 100644
+--- a/anti-slop.yaml
++++ b/anti-slop.yaml
+@@ -18,7 +18,4 @@ go:
+     - name: cmd
+       paths:
+         - cmd/**
+-  slices:
+-    - name: count
+-      paths:
+-        - internal/slices/count/**
++  slices: []
 diff --git a/cmd/go-template-itos/main.go b/cmd/go-template-itos/main.go
 index 74a4e27..f3c58e5 100644
 --- a/cmd/go-template-itos/main.go
@@ -380,10 +443,10 @@ index d17c16e..63e84cd 100644
    an exit code and prints the plain or JSON answer (decision 13), so no domain carries a code.
  - **`cmd/go-template-itos` assembles** every package: the context, the interrupts, the adapters.
 diff --git a/docs/architecture/05-building-block-view.md b/docs/architecture/05-building-block-view.md
-index a0fbf41..161dff4 100644
+index 2a76fb5..d0cf078 100644
 --- a/docs/architecture/05-building-block-view.md
 +++ b/docs/architecture/05-building-block-view.md
-@@ -8,24 +8,13 @@ through their ports. `docs/go.md` lists the packages and the import rules that h
+@@ -8,12 +8,6 @@ through their ports. `docs/go.md` lists the packages and the import rules that h
  | --- | --- | --- | --- | --- |
  | Assembly | `cmd/go-template-itos` | `main` and `run`: the context, the interrupts, the adapters, kong's bindings | everything of ours | `kong`; `architecture-check` lets it in |
  | UI | `internal/cli` | `Precedence`, problems, flags, the JSON and plain answers, completion, interrupts | nothing of ours | `ui` |
@@ -395,26 +458,9 @@ index a0fbf41..161dff4 100644
 -| Engine adapter | `internal/engine/counting/disk` | Read-only disk access, OS errors turned into the port's failures | its engine's port | `adapter` |
  | Features | `features` | The scenarios and the harness of both drivers | the harness's own packages | the scenarios, not lint |
  
- `internal/version` says what the build is, and `internal/release` is the library of the release
- tools in `tools/bin`. Neither is a command.
- 
--The domain reads through `Files`. A context reaches the port from the caller, first in each
--call that uses it and carrying cancellation only (decision 7). The domain knows no flag, JSON or
--exit code: `count` carries a command's values to the domain and counts nothing itself, and
--`internal/cli` maps each failure to its exit code (decision 13). A second command reuses the
--engine through its port, never `count`'s package. An interrupt cancels the context, and the
--command exits 130 (decision 8).
--
--Line separators are LF, with CRLF counted once; a nonempty final unterminated line counts.
--Words follow the standard-library Unicode-whitespace rule. No encoding detection or linguistic
--word segmentation is performed. File data is not executed or changed.
-+A context reaches a port from the caller, first in each call that uses it and carrying
-+cancellation only (decision 7). A domain knows no flag, JSON or exit code, and `internal/cli`
-+maps each failure to its exit code (decision 13). A second command reuses an engine through its
-+port, never another slice's package. An interrupt cancels the context, and the command exits 130
-+(decision 8).
+ `internal/version` says what the build is. It is not a command.
 diff --git a/docs/architecture/08-crosscutting-concepts.md b/docs/architecture/08-crosscutting-concepts.md
-index 084b8fe..9520e8b 100644
+index a07498e..8ff1103 100644
 --- a/docs/architecture/08-crosscutting-concepts.md
 +++ b/docs/architecture/08-crosscutting-concepts.md
 @@ -11,7 +11,7 @@ A port is an interface in its engine's `port` package, and each method takes a
@@ -436,7 +482,7 @@ index 084b8fe..9520e8b 100644
  3. Bind it in `cmd/go-template-itos/main.go` and hand its classifier to the UI.
  4. Add a port to `adapters` on disk and in process if the command needs a new one.
 diff --git a/docs/go.md b/docs/go.md
-index d765874..2e5d9ba 100644
+index 13dce79..23bb27a 100644
 --- a/docs/go.md
 +++ b/docs/go.md
 @@ -15,26 +15,11 @@ is a slice that uses engines through their ports and never another slice.
@@ -471,23 +517,21 @@ index d765874..2e5d9ba 100644
  
  Around them:
  
-@@ -44,13 +29,13 @@ Around them:
+@@ -44,11 +29,11 @@ Around them:
    flag from an unknown command by the fork's typed parse errors, and stops a command on Ctrl-C
    (decision 8).
  - `cmd/go-template-itos` assembles everything: it makes the context, feeds the interrupts to
 -  `internal/cli`, hands it each slice's classifier, gives `stdin` the disk as its fallback, and
 +  `internal/cli`, hands it each slice's classifier, gives each slice its adapters, and
    hands the context and the handler to `Run` through kong's bindings. It is the only place that knows every package.
- - `internal/version` says what the build is, and `internal/release` is the library of the
-   release tools that `tools/bin/release-version` and `tools/bin/release-notes` run. Neither is
-   a command.
+ - `internal/version` says what the build is. It is not a command.
  
 -The domain is shared, not part of any command, so a second command reuses counting through its
 +The domain is shared, not part of any command, so a second command reuses an engine through its
  port without reaching into another command's package. A context carries cancellation and
  deadlines only, always as the first parameter and never in a struct or as a value.
  
-@@ -125,32 +110,25 @@ under `internal/`, which no other module can import, so nothing outside reaches
+@@ -122,32 +107,25 @@ under `internal/`, which no other module can import, so nothing outside reaches
  
  | Edge                  | Input                                   | Checked value                                  | Where it is checked                                                                                  |
  | --------------------- | --------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -523,7 +567,7 @@ index d765874..2e5d9ba 100644
  `RAPID_CHECKS=1`: one new random case per property, as fast as an example test, with the
  seed printed on failure. The nightly runs them at a thousand checks (below).
  
-@@ -178,9 +156,7 @@ with each platform's paths, shell and line endings.
+@@ -175,9 +153,7 @@ with each platform's paths, shell and line endings.
    `go-test-json-*` artifacts (`itos-cc tests report --nightly-red`), and a green night closes it.
  
  A failure the nightly finds is fixed by a regression test, or by committing the fuzz input or the
@@ -535,7 +579,7 @@ index d765874..2e5d9ba 100644
  GitHub schedules a workflow from the default branch only. A project whose default branch has the
  code gets the nightly from its `schedule`.
 diff --git a/docs/security.md b/docs/security.md
-index 952cc3c..9274e99 100644
+index 4d8e4be..9218f60 100644
 --- a/docs/security.md
 +++ b/docs/security.md
 @@ -3,10 +3,8 @@
@@ -2341,7 +2385,7 @@ index 15a653d..0000000
 -}
 diff --git a/internal/slices/count/stdin/stdin_test.go b/internal/slices/count/stdin/stdin_test.go
 deleted file mode 100644
-index 78d80ea..0000000
+index 969fee7..0000000
 --- a/internal/slices/count/stdin/stdin_test.go
 +++ /dev/null
 @@ -1,138 +0,0 @@
@@ -2458,7 +2502,7 @@ index 78d80ea..0000000
 -		if time.Now().After(deadline) {
 -			t.Fatalf("%d goroutines remain of the cancelled read, want none", runtime.NumGoroutine()-before)
 -		}
--		time.Sleep(time.Millisecond)
+-		runtime.Gosched()
 -	}
 -}
 -
@@ -2484,7 +2528,7 @@ index 78d80ea..0000000
 -
 -func (failingReader) Read([]byte) (int, error) { return 0, errors.New("cannot read") }
 diff --git a/itos-cc.yaml b/itos-cc.yaml
-index c8a4ea0..4cd9cf8 100644
+index 5cdf216..dd7c606 100644
 --- a/itos-cc.yaml
 +++ b/itos-cc.yaml
 @@ -7,7 +7,7 @@ mutation:
