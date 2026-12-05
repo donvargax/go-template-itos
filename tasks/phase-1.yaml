@@ -1870,3 +1870,20 @@
     existing configuration files in a separate follow-up task.
   done_when:
     - run: grep -Fq 'ok agreed on mise being the task runner, record it' AGENTS.md && grep -Fq 'yaml > jsonc > json' AGENTS.md && grep -Fq 'also agreed on keeping anti-slop and itos-cc separate' AGENTS.md
+- id: T-101
+  type: chore
+  title: Move eligible tool configurations to YAML or JSONC
+  why: >
+    On main, stack/go and go/cli, convert each branch’s .github/renovate.json5 to
+    .github/renovate.jsonc. Quote JSON5 keys, retain comments and preserve the branch-specific
+    managers and presets. Renovate discovers the JSONC path. On go/cli, move
+    .github/release/cliff.toml to .github/release/cliff.yaml. The pinned git-cliff 2.14.2 reads YAML
+    with --config. Update the release action defaults, callers and tests together and verify
+    identical notes for the existing acceptance ranges. On stack/go and go/cli, evaluate
+    .github/actions/go-toolchain/go-matcher.json for JSONC: update the add-matcher path and verify a
+    diagnostic annotation with a commented file on a hosted runner before adopting it. Keep mise
+    task and pin files in TOML, generated locks in their native formats, and architecture cases.json
+    as test data. Validate each Renovate config and its discovery on each branch.
+  done_when:
+    - run: test -f .github/renovate.jsonc && test ! -e .github/renovate.json5
+    - run: test ! -d .github/release || { test -f .github/release/cliff.yaml && test ! -e .github/release/cliff.toml; }

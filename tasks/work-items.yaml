@@ -1230,3 +1230,10 @@ items:
     status: todo
     depends_on: []
     kind: task
+  - id: T-101
+    title: Move eligible tool configurations to YAML or JSONC
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task
