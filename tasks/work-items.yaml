@@ -1237,3 +1237,25 @@ items:
     status: todo
     depends_on: []
     kind: task
+  - id: mise-test-dev-map
+    title: Every Go branch defines mise's test, dev and map tasks, and agents run mise run map instead of reading MAP.md
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: idea
+    why: >
+      The task runner call T-100 recorded in AGENTS.md on 2026-12-05 makes mise the entry point,
+      with test, lint, coverage and dev under the same names in every project. stack/go's and
+      go/cli's mise.toml define lint and coverage but not test or dev. The person's call of
+      2026-12-05 also drops MAP.md: AGENTS.md tells agents to run mise run map, a task each template
+      defines for its stack, on Go go list -f '{{.ImportPath}}: {{.Doc}}' ./..., so the map comes
+      from package comments and two changes never edit one shared list. Today every branch ships
+      MAP.md and AGENTS.md says to read it. Add test and map on stack/go and go/cli, and dev where a
+      branch has something to run (go/cli's command; say what stack/go does instead). Remove MAP.md
+      on every branch, move what it says that the package comments lack into those comments, and
+      update what names MAP.md: AGENTS.md, the docs, doc-caps and the manifest's checks. This is the
+      MAP.md half of #31, and it settles T-87's fourth point. Found 2026-12-05: the template is the
+      worked example other stack templates copy, and it shows the earlier model rather than these
+      calls.
+    refs: [https://github.com/donvargax/go-template-itos/issues/31]
