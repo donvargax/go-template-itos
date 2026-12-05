@@ -1202,3 +1202,10 @@ items:
     status: todo
     depends_on: []
     kind: task
+  - id: T-97
+    title: Prove the documented count removal on a fresh CLI project
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task
