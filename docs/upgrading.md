@@ -33,5 +33,5 @@ checking each archive against that file first, then pinning the archive's SHA-25
 
 The release job in `ci.yml` runs only on a push to `main`, after the ci and platform jobs pass,
 and cuts a release when the commits since the last tag call for one: GoReleaser's five archives
-and `checksums.txt`, the archives attested, published with the notes `tools/bin/release-notes`
-writes.
+and `checksums.txt`, the archives attested, published with the notes git-cliff
+writes from `.github/release/cliff.toml`.

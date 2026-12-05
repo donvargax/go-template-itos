@@ -16,8 +16,7 @@ through their ports. `docs/go.md` lists the packages and the import rules that h
 | Engine adapter | `internal/engine/counting/disk` | Read-only disk access, OS errors turned into the port's failures | its engine's port | `adapter` |
 | Features | `features` | The scenarios and the harness of both drivers | the harness's own packages | the scenarios, not lint |
 
-`internal/version` says what the build is, and `internal/release` is the library of the release
-tools in `tools/bin`. Neither is a command.
+`internal/version` says what the build is. It is not a command.
 
 The domain reads through `Files`. A context reaches the port from the caller, first in each
 call that uses it and carrying cancellation only (decision 7). The domain knows no flag, JSON or

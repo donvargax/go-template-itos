@@ -90,11 +90,8 @@ type role struct{ kind, owner, root string }
 
 func under(path, root string) bool { return path == root || strings.HasPrefix(path, root+"/") }
 func classify(path string) role {
-	for _, name := range []string{"cli", "version", "release"} {
+	for _, name := range []string{"cli", "version"} {
 		if under(path, "internal/"+name) {
-			if under(path, "internal/release/releasetest") {
-				return role{kind: "support", owner: "release", root: "internal/release/releasetest"}
-			}
 			if support(path) {
 				return role{}
 			}
@@ -143,7 +140,7 @@ func isSlice(r role) bool  { return strings.HasPrefix(r.owner, "internal/slices/
 func isEngine(r role) bool { return strings.HasPrefix(r.owner, "internal/engine/") }
 func support(path string) bool {
 	for _, part := range strings.Split(path, "/") {
-		if part == "porttest" || part == "fakes" || part == "releasetest" {
+		if part == "porttest" || part == "fakes" {
 			return true
 		}
 	}

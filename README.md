@@ -33,8 +33,7 @@ go install github.com/itos-corp/go-template-itos/cmd/go-template-itos@v<version>
 of versions on its own schedule; `@v<version>` never does, and the release asks the proxy for
 each new version when it publishes. Each release's archives are attested, and
 `gh attestation verify <archive> -R itos-corp/go-template-itos` checks one. Every archive holds
-`LICENSE`, `README.md` and `THIRD_PARTY_NOTICES.md`, the notices of the modules the binary links
-and of Go.
+`LICENSE`, `README.md` and `third_party/licenses`, the licenses of the modules the binary links.
 
 A release can also publish a container image, built by GoReleaser's `kos` section with no
 Dockerfile, on a distroless base pinned by digest, for linux/amd64 and linux/arm64, tagged with the

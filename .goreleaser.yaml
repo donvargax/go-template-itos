@@ -82,7 +82,7 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
-# The notes are tools/bin/release-notes', set by the workflow once the archives are attested.
+# The notes are git-cliff's, set by the workflow once the archives are attested.
 changelog:
   disable: true
 

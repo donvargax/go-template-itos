@@ -57,7 +57,7 @@ func Inspect(ctx context.Context, dir string, checks Checks) ([]string, error) {
 				if checks.Outside && isSlice(to) && !isSlice(from) && from.kind != "cmd" {
 					violations = append(violations, "outside: "+arrow+"; only cmd may import a slice from outside slices")
 				}
-				if checks.Toplevel && under(target, "internal") && from.kind == "outside" && !releaseHelperEdge(path, target, test) {
+				if checks.Toplevel && under(target, "internal") && from.kind == "outside" {
 					violations = append(violations, "toplevel: "+arrow+"; outside packages cannot import internal")
 				}
 				if checks.Siblings && !allowed(from, to, target, test) {
@@ -108,16 +108,6 @@ func Inspect(ctx context.Context, dir string, checks Checks) ([]string, error) {
 	return violations, nil
 }
 
-// releaseHelperEdge is the exact exception for the two release build tools in
-// tools/bin, which import the release library. No role or prefix is widened;
-// test support remains unavailable to production.
-func releaseHelperEdge(from, target string, test bool) bool {
-	if from != "tools/bin/release-version" && from != "tools/bin/release-notes" {
-		return false
-	}
-	return target == "internal/release" || (test && target == "internal/release/releasetest")
-}
-
 func allowed(from, to role, target string, test bool) bool {
 	if from.kind == "cmd" || from.kind == "outside" || from.kind == "" {
 		return true
@@ -133,8 +123,6 @@ func allowed(from, to role, target string, test bool) bool {
 		// The UI and the version package import nothing of the project's: a
 		// slice's classifier, which cmd hands the UI, maps its failures.
 		return false
-	case "release":
-		return to.kind == "release"
 	}
 	if !isSlice(from) && !isEngine(from) {
 		return from.kind == "support" && from.owner == to.owner

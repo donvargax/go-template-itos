@@ -196,4 +196,4 @@ jobs:
       id-token: write
       attestations: write
       packages: write
-    uses: donvargax/go-template-@itos@/.github/workflows/go-release.yml@RELEASE_SHA
+    uses: donvargax/go-template-@itos@/.github/workflows/go-release.yml@cce0e33946187ad1a5c0a28ca13f91e5f082421e

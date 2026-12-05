@@ -14,11 +14,3 @@ mutation:
       replacement: '>='
       reason: run replaces an empty line with --help before this comparison, so len(args) is never 0 here and > and >= both hold.
       line_text: if len(args) > 0 && args[0] == "__complete" {
-    - file: internal/release/release.go
-      function: github.com/itos-corp/go-template-itos/internal/release#Newest
-      hash: 169323ab8c351ad2
-      line_in_function: 4
-      column: 58
-      original: '>'
-      replacement: '>='
-      reason: compareTags returns 0 only for two identical spellings, because equal numbers give equal lengths and two strings of one length never compare equal otherwise, so taking the later of a pair it calls equal sets newest to the string it already holds.

@@ -92,7 +92,6 @@ linters:
             - "**/pkg/**"
             - "!**/internal/cli/**"
             - "!**/internal/version/**"
-            - "!**/internal/release/**"
             - "!**/internal/slices/*/*/**"
             - "!**/internal/engine/*/*/**"
           allow:
@@ -274,34 +273,6 @@ linters:
             - "$gostd"
             - "github.com/itos-corp/go-template-itos/internal/version$"
             - "github.com/itos-corp/go-template-itos/internal/version/"
-        release:
-          list-mode: strict
-          files:
-            - "**/internal/release/**"
-            - "!$test"
-            - "!**/internal/release/releasetest/**"
-          allow:
-            - "$gostd"
-            - "github.com/itos-corp/go-template-itos/internal/release$"
-        release-tests:
-          list-mode: strict
-          files:
-            - "**/internal/release/*_test.go"
-            - "**/internal/release/**/*_test.go"
-            - "**/internal/release/releasetest/**"
-          allow:
-            - "$gostd"
-            - "github.com/itos-corp/go-template-itos/internal/release$"
-            - "github.com/itos-corp/go-template-itos/internal/release/releasetest"
-        # tools/bin/notices writes THIRD_PARTY_NOTICES.md from go list and Go's LICENSE: it
-        # imports the standard library alone, as its header says, so a dependency of its own
-        # would be a module whose notice it must itself carry.
-        notices:
-          list-mode: strict
-          files:
-            - "**/tools/bin/notices/**"
-          allow:
-            - "$gostd"
         # kong is the UI's, harvested from itos-template's kong rule: here the
         # UI is cmd, internal/cli and each slice's command package.
         kong:

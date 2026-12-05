@@ -57,11 +57,11 @@ interrupt step is the example, `os.Interrupt` on Unix and `CTRL_BREAK_EVENT` on 
 
 | Tier | Where | What runs | Why there |
 | --- | --- | --- | --- |
-| Commit | `tools/hooks/pre-commit` | gofmt over the staged Go files | a fraction of a second, no network |
-| Push | `tools/hooks/pre-push` | `go vet ./...` over the working tree | compiles every package and its tests in seconds |
+| Commit | `anti-slop-pre-commit` (`.anti-slop/hooks.gitconfig`) | gofmt over the staged Go files, gitleaks over the staged changes | a fraction of a second, no network |
+| Push | `anti-slop-pre-push` (`.anti-slop/hooks.gitconfig`) | `go vet ./...` over the working tree | compiles every package and its tests in seconds |
 | CI, per push | `.github/workflows/ci.yml` | lint, the architecture check, vulnerability and credential scans, tests, coverage, mutation, the scenarios under both drivers; macOS and Windows run `cmd` and `internal` and the scenarios in process | what a green push means (decision 15) |
 | Nightly | `.github/workflows/nightly.yml` | every test and the binary driver on three systems, the race detector, fuzz, properties at a thousand checks, a coverage floor, a whole-tree mutation run | slow checks that nothing waits on; a red night opens one issue (decision 15) |
-| Release | `.github/workflows/release.yml` | the release, from a push to `main` once CI passes there | the only workflow that cuts one |
+| Release | `.github/workflows/go-release.yml` | the release, from a push to `main` once CI passes there | the only workflow that cuts one |
 
 The lint and vulnerability checks need a download, so they stay in CI. A valid check's failure
 is fixed in the work, never by weakening the check. Tools are pinned (`docs/upgrading.md`).

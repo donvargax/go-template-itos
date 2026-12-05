@@ -29,15 +29,16 @@ test command. Add an entry for each slice or domain; say where to look, not what
 
 ## Release
 
-- Start: `release.yml`, `.goreleaser.yaml`; `tools/bin/` `release-version`, `release-notes`,
-  `notices`; library: `internal/release`.
-- Test: `go test ./tools/bin/release-version/`, likewise `release-notes`, `notices`
+- Start: `.github/workflows/go-release.yml`, the shared release `ci.yml` calls; `.goreleaser.yaml`;
+  `.github/release/cliff.toml`, the notes' sections; `mise.release.toml`, the pins. The version
+  and notes glue is `.github/actions/release-version` and `release-notes`.
+- Test: `MISE_ENV=release mise exec -- .github/actions/release-version/test.sh`
 
 ## Tools and nightly
 
-- Start: `tools/bin/pinned`, the launcher gates run scanners through; `.github/workflows/nightly.yml`
+- Start: `mise.toml`, `mise.project.toml`, the pins gates run scanners through; `.github/workflows/nightly.yml`
   with the `tools/bin/nightly-*` it runs, and `go-nightly-red.yml`, the issue. Fuzz targets: `Fuzz*` tests.
-- Test: `go test ./tools/pinned/...`
+- Test: `mise install --locked`, then `MISE_ENV=project,release mise install --locked`
 
 ## Test selection
 

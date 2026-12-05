@@ -111,7 +111,7 @@ func TestACancelledReadLeavesNoGoroutineOnceItsInputEnds(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatalf("%d goroutines remain of the cancelled read, want none", runtime.NumGoroutine()-before)
 		}
-		time.Sleep(time.Millisecond)
+		runtime.Gosched()
 	}
 }
 

@@ -16,19 +16,11 @@
 	semanticCommits: "enabled",
 	commitBody: "Renovate's update, landed on {{{baseBranch}}} once CI passed on its pull request.\n\n{{#each upgrades}}{{#unless @first}}\n{{/unless}}- {{{depName}}} {{#if (equals updateType 'digest')}}{{{currentDigestShort}}} to {{{newDigestShort}}}{{else}}{{{currentVersion}}} to {{{newVersion}}}{{#if newDigestShort}} ({{{newDigestShort}}}){{/if}}{{/if}}{{/each}}",
 
-	// Renovate proposes versions of the tools pinned in tools/bin/pinned. It cannot read a
-	// release asset's numeric ID, so the match covers the version line alone. A bump leaves the
-	// old checksums, so its pull request goes red until a person refreshes them (docs/upgrading.md).
+	// The image's base in .goreleaser.yaml: its tag stays and its digest moves. The mise pins are
+	// read by Renovate's own mise manager; it cannot refresh a lock, so a bump goes red until a
+	// person does (docs/upgrading.md).
 	customManagers: [
 		{
-			customType: "regex",
-			managerFilePatterns: ["/^tools/bin/pinned$/"],
-			matchStrings: ["# renovate: depName=(?<depName>\\S+)\\n\\t+version=(?<currentValue>\\S+)\\n"],
-			datasourceTemplate: "github-releases",
-			extractVersionTemplate: "^v?(?<version>.+)$",
-		},
-		{
-			// The image's base in .goreleaser.yaml: its tag stays and its digest moves.
 			customType: "regex",
 			managerFilePatterns: ["/^\\.goreleaser\\.yaml$/"],
 			matchStrings: ["base_image: (?<depName>\\S+?):(?<currentValue>[^:@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\n"],

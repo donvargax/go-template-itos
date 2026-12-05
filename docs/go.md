@@ -46,9 +46,7 @@ Around them:
 - `cmd/go-template-itos` assembles everything: it makes the context, feeds the interrupts to
   `internal/cli`, hands it each slice's classifier, gives `stdin` the disk as its fallback, and
   hands the context and the handler to `Run` through kong's bindings. It is the only place that knows every package.
-- `internal/version` says what the build is, and `internal/release` is the library of the
-  release tools that `tools/bin/release-version` and `tools/bin/release-notes` run. Neither is
-  a command.
+- `internal/version` says what the build is. It is not a command.
 
 The domain is shared, not part of any command, so a second command reuses counting through its
 port without reaching into another command's package. A context carries cancellation and
@@ -69,9 +67,8 @@ default-deny: Go code under `internal` that no role names is refused.
 - `adapter`: an adapter imports its owner's port and domain and other engines' APIs, no other
   package of ours. Its tests may use `porttest`.
 - `porttest`: the fakes import the standard library and engines only.
-- `ui`, `version` and `release`: `internal/cli` imports the standard library and kong,
-  `internal/version` the standard library, and `internal/release` itself and the standard
-  library.
+- `ui` and `version`: `internal/cli` imports the standard library and kong, and
+  `internal/version` the standard library.
 - `mocks`: no mocking library anywhere. Fakes live in `porttest`.
 - `rapid`: the property library only in a domain's own tests.
 - `kong`: kong only in `cmd`, `internal/cli` and a slice's `command` package.
@@ -215,23 +212,23 @@ CI's `static` and `test` jobs run these checks in order:
 - `tools/bin/architecture-check`, which inspects the packages against the rules above and runs
   the fixtures that prove the rules refuse what they should.
 - `go tool actionlint`, which checks the workflows.
-- `tools/bin/govulncheck`, which runs `go tool govulncheck -test ./...` with the toolchain
-  `go.mod` names, covering the dependencies in use, test-only ones and the standard library.
-- `go run ./tools/bin/notices -check`, which holds `THIRD_PARTY_NOTICES.md` to the modules
-  `./cmd/go-template-itos` links on the platforms `.goreleaser.yaml` builds and to Go's own
-  `LICENSE`. A new dependency fails it until `go run ./tools/bin/notices` writes the file again;
-  every archive ships it.
-- `tools/bin/pinned gitleaks git --redact`, a credential scan of the commits a push or pull
-  request brings.
-- The unit tests of `cmd` and `internal` with `RAPID_CHECKS=1`, then the release helpers'
-  tests, over example repositories.
+- `mise exec -- govulncheck -test ./...`, with the toolchain `go.mod` names, covering the
+  dependencies in use, test-only ones and the standard library.
+- Git's config-based hooks from `.anti-slop/hooks.gitconfig`: `git hook run pre-push` and
+  `pre-commit` against a staged file that gofmt would change.
+- `mise run notices`, which has go-licenses write the licenses of the modules the project links
+  to `third_party/licenses`; CI fails when they differ from what is committed, so a new
+  dependency needs them written again. Every archive ships them.
+- `mise exec -- gitleaks git --redact`, a credential scan of the commits a push or pull request
+  brings.
+- The unit tests of `cmd` and `internal` with `RAPID_CHECKS=1`.
 - `tools/bin/domain-coverage`, which requires each domain package to reach 80% statement
   coverage from its own tests.
 - The scenarios in process, with the unit tests, and through the binary,
   `go test ./features -count=1` with `GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1`, which builds
   the binary Go's test cache cannot track; then `tools/bin/scenario-list`, which lists the live
   scenarios with no itos.
-- `tools/bin/pinned itos-cc mutation run --report-only --count 10 --since <base> --seed <base>
+- `mise exec -- itos-cc mutation run --report-only --count 10 --since <base> --seed <base>
   --all-tests --fail-uncovered=lines cmd internal`, run fresh on each push. The base is the pull
   request's base or the push's before; a branch's first push has no base and runs the packages
   with no `--since` and no `--fail-uncovered`, seeded by the head. The run is report-only: a
@@ -242,10 +239,13 @@ CI's `static` and `test` jobs run these checks in order:
 
 Tools are pinned:
 
-- The Go toolchain is pinned in `go.mod`, and govulncheck is a `tool` dependency there.
-- `tools/bin/pinned` fetches golangci-lint, itos-cc, gitleaks, GoReleaser and git-cliff at
-  fixed versions and checks each against a pinned SHA-256, copied from its release's own
-  checksums or, for git-cliff, taken once the archive matched its release's `.sha512`.
+- The Go toolchain is pinned in `go.mod`; actionlint is a `tool` dependency there.
+- `mise.toml` and `mise.lock` pin golangci-lint, govulncheck, gitleaks, go-licenses and the rest of
+  what `anti-slop init` configures, with a checksum per platform. `mise.project.toml` pins itos-cc
+  and `mise.release.toml` pins GoReleaser, git-cliff and svu, each with its own lock; select them
+  with `MISE_ENV=project` and `MISE_ENV=release`. `anti-slop init` rewrites `mise.toml` and
+  `mise.lock` and refuses a lock it did not write, so the project's pins stay in their own files.
+  After editing one, run `MISE_ENV=<name> mise lock`, then restore `mise.lock` from git.
 - Workflow actions are pinned by digest.
 
 `docs/upgrading.md` says how to move any of these pins.
@@ -257,13 +257,17 @@ A new project needs no itos. `itos-template new` prints one setup step, the move
 runs the Go steps, the scenarios and the Linux, macOS and Windows tests on the project's own
 `main`, and the release job after them, as `docs/CLI.md` describes.
 
-The release job runs plain commands, with no itos. `tools/bin/release-version` reads the
-commits' Conventional Commit headers: a breaking change makes a major release, a minor one before
-1.0; a feat a minor one; a fix a patch. A commit whose header is not a Conventional Commit counts
-as a patch, and the run names it by short hash and header; a merge with Git's or GitHub's
-default header is skipped. `tools/bin/release-notes` quotes every `BREAKING-CHANGE` and
-`Upgrading` footer from each commit's last paragraph, and the job verifies the attestation on
-the built linux amd64 archive before it publishes, then asks proxy.golang.org for the version.
+The release job is the template's shared `go-release.yml`, which `ci.yml` calls at a pinned
+commit, with no itos. Its steps read the commits with svu (`mise.release.toml`): a breaking change
+makes a major release, a minor one before 1.0; a feat a minor one; a fix a patch. Its glue, which
+svu has no flag for, is the shared `release-version` action: a commit whose header is not a
+Conventional Commit counts as a patch, and the run names it by short hash and header, a merge with
+Git's or GitHub's default header is skipped, and a patch is cut when the modules the binary links
+or go.mod's toolchain moved. git-cliff writes the notes with this project's
+`.github/release/cliff.toml`, quoting every `BREAKING-CHANGE` and `Upgrading` footer, and the job
+verifies the attestation on the built linux amd64 archive before it publishes, then asks
+proxy.golang.org for the version. The template's own CI runs the release acceptance cases over
+example repositories; a project calls the actions and keeps no copy of them.
 
 A breaking change is marked in the commit itself, by a `!` after the type and scope in the
 header, or by a `BREAKING-CHANGE:` footer; the release reads nothing else. Say how to move on in
@@ -286,10 +290,10 @@ The release can publish a container image through `.goreleaser.yaml`'s `kos` sec
 no Dockerfile, on the distroless static nonroot base pinned by digest, which Renovate moves
 through a regex manager over `.goreleaser.yaml`. The image is for linux/amd64 and linux/arm64, is
 tagged with the version only and keeps ko's SBOM. When `dist/goreleaser/artifacts.json` lists an
-image, `release.yml` attests its digest, then verifies it with `gh attestation verify
+image, `go-release.yml` attests its digest, then verifies it with `gh attestation verify
 oci://<image>@<digest>` before it publishes; with none listed both steps say so and pass. The
 release job holds `packages: write` for the push, and `ci.yml`'s static job runs
-`tools/bin/pinned goreleaser check` so the section stays valid while it is off.
+`mise exec -- goreleaser check` so the section stays valid while it is off.
 
 The project starts with no mutation results and commits none. A branch's first push mutates the
 whole packages, judging survivors only, and each later push the functions it changes. Both runs
