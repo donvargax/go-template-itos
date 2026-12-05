@@ -11,6 +11,9 @@ checks:
   # other tools are. Marking it is what tells itos-template check that
   # the template scans its renders for credentials, so it stops warning.
   - {run: [sh, -c, 'mise trust --all && mise install --locked && mise exec -- gitleaks dir . --redact'], scans: [credentials]}
+  # A made project's AGENTS.md names no itos command (TEMPLATE.md): the root's rule on landing
+  # content with itos push is the template's alone, and a merge down must not bring it into a render.
+  - {run: [sh, -c, '! grep -n "itos push" AGENTS.md']}
 
 # Each stack's and feature's list is the plan its branch's itos.yaml runs, less
 # its itos commands. The import-boundary graph check and its fixtures run in the template's own
