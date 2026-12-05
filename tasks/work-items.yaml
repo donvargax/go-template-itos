@@ -1216,3 +1216,10 @@ items:
     status: done
     depends_on: []
     kind: task
+  - id: T-99
+    title: Skip the template release and keep releases enabled for the rendered owner
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task

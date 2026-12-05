@@ -1848,3 +1848,15 @@
     rule in the root AGENTS.md and configure the root draft PR flow so the worker lands this change
     with the same command. Keep template-only itos instructions out of generated projects. Keep the
     branch synchronization and ledger routes working. Verify the actual PR merge and CI on main.
+- id: T-99
+  type: ci
+  title: Skip the template release and keep releases enabled for the rendered owner
+  why: >
+    The CLI release job can reach publication when its workflow runs on the template's main branch.
+    Add github.repository_owner == 'itos-corp' to the existing release job condition in the template
+    CLI workflow and its made-project counterpart. The manifest replaces itos-corp with the supplied
+    owner. Prove the template skips the release and a fresh CLI render enables it for its owner when
+    the existing branch and CI conditions pass. Exercise the condition without publishing a tag or
+    release.
+  done_when:
+    - run: for workflow in .github/workflows/ci.yml .github/workflows/ci.yml.project; do if test -f "$workflow" && grep -q '^  release:' "$workflow"; then grep -Fq "github.repository_owner == 'itos-corp'" "$workflow" || exit 1; fi; done
