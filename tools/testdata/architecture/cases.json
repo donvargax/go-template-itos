@@ -1771,27 +1771,6 @@
     "Rule": ""
   },
   {
-    "Name": "cli-standard-library-internal/release/probe.go",
-    "File": "internal/release/probe.go",
-    "Import": "os/exec",
-    "Kind": "allow",
-    "Rule": ""
-  },
-  {
-    "Name": "cli-standard-library-internal/release/probe_test.go",
-    "File": "internal/release/probe_test.go",
-    "Import": "testing",
-    "Kind": "allow",
-    "Rule": ""
-  },
-  {
-    "Name": "cli-standard-library-internal/release/releasetest/probe.go",
-    "File": "internal/release/releasetest/probe.go",
-    "Import": "os",
-    "Kind": "allow",
-    "Rule": ""
-  },
-  {
     "Name": "cli-standard-library-internal/slices/fresh/command/probe.go",
     "File": "internal/slices/fresh/command/probe.go",
     "Import": "fmt",
