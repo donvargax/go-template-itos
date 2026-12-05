@@ -58,21 +58,31 @@ stacks:
           if [ -d internal/slices/count ]; then set -- "$@" --roles 'slices:count=internal/slices/count/**'; fi;
           if [ -d cmd ]; then set -- "$@" --roles 'cmd=cmd/**'; fi;
           exec go run github.com/donvargaxdev/anti-slop/cmd/anti-slop@v0.1.17 init "$@"
+      - [git, diff, --exit-code, --, mise.toml, mise.lock, anti-slop.yaml, .golangci.yml, .custom-gcl.yml, .reviewdog.yml, .vale.ini, .anti-slop]
       - [mise, install, --locked]
+      - [mise, -E, project, install, --locked]
       - [sh, -c, "! gofmt -l internal | grep ."]
       - [go, build, ./...]
       - [go, vet, ./...]
       - [go, mod, verify]
       - [go, mod, tidy, -diff]
-      - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run ./...']
+      - [sh, -c, 'GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run --disable anti-slop,funlen,usetesting ./...']
+      - [sh, -c, 'git update-ref refs/remotes/origin/main HEAD && git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && mise run lint']
       - [tools/bin/architecture-check]
       - [go, tool, actionlint]
-      - [tools/bin/govulncheck]
+      - [mise, exec, --, govulncheck, -test, ./...]
       - [go, test, ./...]
       - [tools/bin/domain-coverage]
-      - [tools/bin/pre-commit-check]
-      - [go, run, ./tools/bin/pre-push-check]
-      - [tools/bin/pinned, itos-cc, mutation, run, --report-only, --count, 10, internal]
+      - [mise, run, coverage]
+      - - sh
+        - -c
+        - >-
+          git hook run pre-push &&
+          printf 'package hookproof\n\nfunc  Proof( ) {}\n' > internal/hookproof.go &&
+          git add -f internal/hookproof.go && git hook run pre-commit &&
+          test "$(git show :internal/hookproof.go | gofmt -l | wc -l)" = 0 &&
+          git reset -q && rm internal/hookproof.go
+      - [mise, -E, project, exec, --, itos-cc, mutation, run, --report-only, --count, 10, internal]
 
 features:
   - name: cli
