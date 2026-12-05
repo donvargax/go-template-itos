@@ -214,7 +214,8 @@ CI's `static` and `test` jobs run these checks in order:
   dependencies in use, test-only ones and the standard library.
 - Git's config-based hooks from `.anti-slop/hooks.gitconfig`: `git hook run pre-push` and
   `pre-commit` against a staged file that gofmt would change.
-- `mise run notices`, which has go-licenses save the licenses of the modules the project links
+- `mise run notices`, after the lint (the licenses it saves hold Go files go-arch-lint would report
+  as unowned), which has go-licenses save the licenses of the modules the project links
   to `third_party/licenses`, not committed; CI fails when it cannot find one, and every archive
   ships them.
 - `mise exec -- gitleaks git --redact`, a credential scan of the commits a push or pull request

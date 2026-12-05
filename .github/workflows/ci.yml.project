@@ -41,9 +41,6 @@ jobs:
       - run: go vet ./...
       - run: go mod verify
       - run: go mod tidy -diff
-      # go-licenses saves the licenses of the modules the project links, which every archive
-      # ships; a dependency whose license it cannot find fails here, before a release does.
-      - run: mise run notices
       # The custom binary anti-slop init configures. The findings that block are the ones
       # this project's own rules caught before init; init's added rules report findings on
       # changed lines only, in the next step.
@@ -55,6 +52,9 @@ jobs:
         run: |
           git remote set-head origin --auto || git remote set-head origin "${GITHUB_BASE_REF:-${GITHUB_REF_NAME}}"
           mise run lint
+      # go-licenses saves the licenses of the modules the project links, which every archive
+      # ships; a dependency whose license it cannot find fails here, before a release does.
+      - run: mise run notices
       # The release's config, kos section included, stays valid while the image is off.
       - run: mise exec -- goreleaser check
       # Git's config-based hooks, as a clone gets them from init's include.
