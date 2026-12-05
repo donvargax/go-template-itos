@@ -1,0 +1,2542 @@
+diff --git a/.anti-slop/go-arch-lint.yml b/.anti-slop/go-arch-lint.yml
+index cedad0a..72dcade 100644
+--- a/.anti-slop/go-arch-lint.yml
++++ b/.anti-slop/go-arch-lint.yml
+@@ -6,22 +6,10 @@ allow:
+ exclude:
+   - ".anti-slop"
+ components:
+-  "slice-count":
+-    in:
+-      - "internal/slices/count/command"
+-      - "internal/slices/count/stdin"
+-  "role-domain":
+-    in:
+-      - "internal/engine/counting/domain"
+-      - "internal/engine/counting/port"
+-  "role-adapters":
+-    in:
+-      - "internal/engine/counting/disk"
+   "unassigned":
+     in:
+       - "features"
+       - "internal/cli"
+-      - "internal/engine/counting/port/porttest"
+       - "internal/version"
+       - "third_party/licenses/github.com/hashicorp/go-immutable-radix"
+       - "third_party/licenses/github.com/hashicorp/go-memdb"
+@@ -35,22 +23,6 @@ components:
+     in:
+       - "cmd/go-template-itos"
+ deps:
+-  "slice-count":
+-    mayDependOn:
+-      - "slice-count"
+-      - "role-domain"
+-      - "role-adapters"
+-      - "unassigned"
+-  "role-domain":
+-    mayDependOn:
+-      - "role-domain"
+-      - "role-adapters"
+-      - "unassigned"
+-  "role-adapters":
+-    mayDependOn:
+-      - "role-domain"
+-      - "role-adapters"
+-      - "unassigned"
+   "unassigned":
+     anyProjectDeps: true
+   "role-cmd":
+diff --git a/AGENTS.md b/AGENTS.md
+index c8ad07b..79cc92e 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -3,7 +3,7 @@
+ If `TEMPLATE.md` exists, read it first: it holds what only this repository's own development
+ needs.
+ 
+-This project is a Go command line, `go-template-itos count`, over a private counting domain, with
++This project is a Go command line, `go-template-itos`, with
+ black-box scenarios in `features/` that godog runs against the built binary.
+ 
+ Where to start in each part of the code is in `MAP.md`. Read it first, then the architecture
+@@ -57,10 +57,7 @@ Do the work yourself and start no other agents.
+ - Code differing by OS takes the OS as a value. Build tags hold only a call unavailable on one
+   OS, with no mutation site; never branch on `runtime.GOOS` inside logic.
+ - Look for an existing library before building what one likely solves; settle the choice in
+-  the spec. The count example uses Go's standard-library whitespace tokenization, not a custom
+-  word parser.
+-- The additive counting property uses newline-terminated pieces. Arbitrary concatenation can
+-  join words and is not additive.
++  the spec.
+ - Treat every input as hostile: a file, a flag, an environment variable, a path or a checkout.
+ - No credentials in fixtures, logs or committed files. Go vulnerability checks are not
+   credential scans; the pinned gitleaks is, `mise exec -- gitleaks dir . --redact`.
+diff --git a/MAP.md b/MAP.md
+index 063d4ea..e308985 100644
+--- a/MAP.md
++++ b/MAP.md
+@@ -3,31 +3,18 @@
+ Where to start in each part of the code: the files to read first, the fake for its port and the
+ test command. Add an entry for each slice or domain; say where to look, not what the code does.
+ 
+-## Counting
+-
+-- Start: `internal/engine/counting/domain/count.go`, the domain, and `port/files.go`, the `Files`
+-  port it reads through.
+-- Adapter: `disk/files.go`, the read-only disk implementation.
+-- Fake: `port/porttest/files.go`, the in-memory `Files`; `files_contract.go`, the contract the
+-  fake and the disk adapter both pass.
+-- Test: `go test ./internal/engine/counting/...`
+-
+ ## Import rules
+ 
+ - Start: `.golangci.yml`, each package's role by its path, and `tools/architecture`, the graph
+   check for arrows depguard cannot hold; fixtures: `tools/testdata/architecture/cases.json`.
+ - Test: `tools/bin/architecture-check`.
+ 
+-## Count slice
++## CLI
+ 
+-- Start: `internal/slices/count/command/count.go`, the `Query` and handler, with `classify.go`
+-  and `input.go`; `.../count/stdin`, the adapter for `-`.
+ - UI: `internal/cli/cli.go`; `cmd/go-template-itos/main.go` assembles.
+ - Scenarios: `features/*.feature`, steps in `features/steps.go`, run by `cmd`'s
+   `scenarios_test.go` and `features/features_test.go`.
+ - Test: `go test ./cmd/... ./internal/... ./features -count=1`
+-- Removing the sample: `docs/count-sample.md`, applying `tools/count-sample.patch`;
+-  Template check runs those steps on a render.
+ 
+ ## Release
+ 
+diff --git a/README.md b/README.md
+index 32643b5..f6daf11 100644
+--- a/README.md
++++ b/README.md
+@@ -2,22 +2,11 @@
+ 
+ go-template-itos is a command line, built from the Go module
+ `github.com/itos-corp/go-template-itos` and maintained by itos-corp.
+-`go-template-itos count <file>` counts a file's lines and words, `-` for standard input, and
+-prints the counts for a person or one JSON object with `--json`.
+-To remove this sample before your first command, follow [docs/count-sample.md](docs/count-sample.md).
+ 
+ ## What it does
+ 
+-`internal/engine/counting` is the private counting engine beneath the command, with a domain, a
+-Files port, a disk adapter and an in-memory fake; `internal/slices/count` is the `count`
+-command's slice, and
+ `internal/cli` is the UI that turns a typed failure into an exit code and stops a command on
+-Ctrl-C, exit 130. Lines are logical text lines separated by LF; CRLF is one separator, and a
+-nonempty final line without a newline counts. Empty input has zero lines. Words are runs
+-separated by Unicode whitespace, using Go's standard library; punctuation does not split a word.
+-Thus `hello-world` is one word. The domain has no JSON, flags or exit codes, and file access is
+-read-only through its port. Its additive property uses newline-terminated pieces to preserve
+-word boundaries.
++Ctrl-C, exit 130.
+ 
+ The public behaviour lives in [features/](features/README.md) as scenarios, which godog runs
+ in process against the ports' fakes, and against the binary the harness builds for the platform
+diff --git a/anti-slop.yaml b/anti-slop.yaml
+index eaa69fd..c21a1e4 100644
+--- a/anti-slop.yaml
++++ b/anti-slop.yaml
+@@ -18,7 +18,4 @@ go:
+     - name: cmd
+       paths:
+         - cmd/**
+-  slices:
+-    - name: count
+-      paths:
+-        - internal/slices/count/**
++  slices: []
+diff --git a/cmd/go-template-itos/main.go b/cmd/go-template-itos/main.go
+index 74a4e27..f3c58e5 100644
+--- a/cmd/go-template-itos/main.go
++++ b/cmd/go-template-itos/main.go
+@@ -1,16 +1,14 @@
+-// Command go-template-itos counts the lines and words of a file or of
+-// standard input. It runs alone, as go-template-itos.
++// Command go-template-itos is a command line. It runs alone, as go-template-itos.
+ //
+ // kong declares the command line: the flags and commands are the fields of
+ // commandLine, each switch with its --no- pair and its environment variable.
+ // The main output goes to stdout; logs, structured, and errors go to stderr.
+ //
+-// main only assembles: the count command is a slice, its kong struct and its
+-// handler in a package of its own (internal/count), and main makes the
+-// context an interrupt cancels, gives the slice its adapters (internal/stdin, falling back on
+-// internal/disk), parses the command line, runs the one it names through the
+-// UI the slices share (internal/cli) and exits with the code that slice
+-// returns. The UI imports nothing of ours: main hands it each slice's
++// main only assembles: each command is a slice, its kong struct and its
++// handler in a package of its own, and main makes the context an interrupt
++// cancels, gives the slice its adapters, parses the command line, runs the
++// one it names through the UI the slices share (internal/cli) and exits with
++// the code that slice returns. The UI imports nothing of ours: main hands it each slice's
+ // classifier, which turns that slice's failures into problems. A usage error
+ // or an unknown command, which kong finds before any slice runs, is the one
+ // failure main reports itself, through that UI, as the problem
+@@ -31,10 +29,6 @@ import (
+ 	"golang.org/x/term"
+ 
+ 	"github.com/itos-corp/go-template-itos/internal/cli"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/disk"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-	count "github.com/itos-corp/go-template-itos/internal/slices/count/command"
+-	"github.com/itos-corp/go-template-itos/internal/slices/count/stdin"
+ 	"github.com/itos-corp/go-template-itos/internal/version"
+ )
+ 
+@@ -49,7 +43,6 @@ type commandLine struct {
+ 	// and no environment variable.
+ 	ShowVersion kong.VersionFlag `name:"version" help:"Print the version and the commit it was built from, and exit."`
+ 
+-	Count      count.CLI      `cmd:"" help:"Count the lines and words of a file, or of standard input."`
+ 	Version    cli.Version    `cmd:"" help:"Print the version and the commit it was built from."`
+ 	Completion cli.Completion `cmd:"" help:"Print a shell completion script."`
+ 	Complete   struct{}       `cmd:"" name:"__complete" hidden:""`
+@@ -75,12 +68,10 @@ func main() {
+ // that serve it. diskAdapters binds the real ones for main; a test binds
+ // porttest's fakes (scenarios_test.go), and TestEveryPortIsBoundOnDiskAndInProcess
+ // holds both to every field, so a new port is bound in each before it passes.
+-type adapters struct {
+-	Files port.Files
+-}
++type adapters struct{}
+ 
+ // diskAdapters is every port bound to the real adapter.
+-func diskAdapters() adapters { return adapters{Files: disk.Files{}} }
++func diskAdapters() adapters { return adapters{} }
+ 
+ // run parses args and runs what they name, returning the exit code. With no
+ // arguments at all there is nothing to run and no implicit action to run in
+@@ -91,12 +82,10 @@ func diskAdapters() adapters { return adapters{Files: disk.Files{}} }
+ // what main exits with, so a test can read what a run printed.
+ //
+ // ctx, the UI and each slice's handler are kong's bindings, so a command's
+-// Run is handed them by type: the count command's handler reads through the
+-// stdin adapter, which falls back on the files port a is given (the disk, in
+-// main), so no adapter imports another.
+-func run(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Writer, a adapters) int {
++// Run is handed them by type.
++func run(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Writer, _ adapters) int {
+ 	slog.SetDefault(logger(stderr))
+-	ui := &cli.UI{In: in, Stdout: stdout, Stderr: stderr, Classifiers: []cli.Classifier{count.Classify}}
++	ui := &cli.UI{In: in, Stdout: stdout, Stderr: stderr}
+ 	if len(args) == 0 {
+ 		args = []string{"--help"}
+ 	}
+@@ -104,12 +93,12 @@ func run(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Wri
+ 	var c commandLine
+ 	parser, err := kong.New(&c, append(cli.Flags(),
+ 		kong.Name(programName),
+-		kong.Description("Count the lines and words of a file, or of standard input."),
++		kong.Description("A command line."),
+ 		kong.Writers(stdout, stderr),
+ 		kong.Exit(func(code int) { stopped = code }),
+ 		kong.Vars{"version": version.Text(programName)},
+ 		kong.BindTo(ctx, (*context.Context)(nil)),
+-		kong.Bind(ui, count.Handler{Files: stdin.Files{Fallback: a.Files, In: in}}),
++		kong.Bind(ui),
+ 	)...)
+ 	if err != nil {
+ 		// A model kong refuses is a bug, reported as one.
+@@ -130,13 +119,6 @@ func run(ctx context.Context, args []string, in io.Reader, stdout, stderr io.Wri
+ 		return ui.Emit(wantsJSON(args), []*cli.Problem{cli.ParseProblem(err)})
+ 	}
+ 	switch command, _, _ := strings.Cut(parsed.Command(), " "); command {
+-	case "count":
+-		out, err := parsed.Call(c.Count.Run)
+-		if err != nil {
+-			// Run asks for something nothing bound: a bug.
+-			return ui.Fail(err, c.Count.JSON)
+-		}
+-		return out[0].(int)
+ 	case "version":
+ 		// What --version prints, as kong prints it, or with --json the
+ 		// version and commit that text is made of.
+@@ -177,6 +159,6 @@ func logger(w io.Writer) *slog.Logger {
+ 	return slog.New(slog.NewJSONHandler(w, opts))
+ }
+ 
+-// itos-cc mutation: 19 killed, 1 survived, 1 uncovered
+-// survived: line 118 `>` → `>=` in run
++// itos-cc mutation: 17 killed, 1 survived, 1 uncovered
++// survived: line 107 `>` → `>=` in run
+ // end itos-cc mutation
+diff --git a/cmd/go-template-itos/main_test.go b/cmd/go-template-itos/main_test.go
+index 61b03c1..f7adc3f 100644
+--- a/cmd/go-template-itos/main_test.go
++++ b/cmd/go-template-itos/main_test.go
+@@ -14,7 +14,7 @@ import (
+ 	"github.com/itos-corp/go-template-itos/internal/version"
+ )
+ 
+-// The logs are held here: a run is quiet by default, and nothing count
++// The logs are held here: a run is quiet by default, and nothing it
+ // logs below a warning, so no scenario sees a log line.
+ 
+ // A warning to a writer that is not a terminal is one JSON object, with its
+@@ -123,9 +123,9 @@ func TestWantsJSONReadsTheLastJSONFlagBeforeDashDash(t *testing.T) {
+ 		want bool
+ 	}{
+ 		{nil, false},
+-		{[]string{"count", "--bogus"}, false},
+-		{[]string{"count", "--json"}, true},
+-		{[]string{"--json=true", "count"}, true},
++		{[]string{"version", "--bogus"}, false},
++		{[]string{"version", "--json"}, true},
++		{[]string{"--json=true", "version"}, true},
+ 		{[]string{"--json", "--no-json"}, false},
+ 		{[]string{"--json", "--json=false"}, false},
+ 		{[]string{"--no-json", "--json"}, true},
+@@ -145,7 +145,7 @@ func TestRunWithNoArgumentsPrintsTheHelpAndSucceeds(t *testing.T) {
+ 	if code := run(t.Context(), nil, strings.NewReader(""), &stdout, &stderr, diskAdapters()); code != 0 {
+ 		t.Fatalf("run with no arguments returned %d, want 0", code)
+ 	}
+-	for _, want := range []string{"count", "version", "completion"} {
++	for _, want := range []string{"version", "completion"} {
+ 		if !strings.Contains(stdout.String(), want) {
+ 			t.Errorf("the help does not name %q\n%s", want, stdout.String())
+ 		}
+@@ -166,9 +166,9 @@ func TestRunReportsAParseFailureAsAUsageOrUnknownCommandExit(t *testing.T) {
+ 		rule   string
+ 		stderr string
+ 	}{
+-		{[]string{"count"}, 80, "args.missing", "go-template-itos: count needs <file>."},
+-		{[]string{"count", "f", "--bogus"}, 80, "flags.unknown", "go-template-itos: count takes no flag --bogus."},
+-		{[]string{"coun"}, 81, "command.unknown", `go-template-itos: there is no command "coun". Did you mean 'count'?`},
++		{[]string{"version", "extra"}, 80, "args.unexpected", "go-template-itos: version takes no arguments"},
++		{[]string{"version", "--bogus"}, 80, "flags.unknown", "go-template-itos: version takes no flag --bogus."},
++		{[]string{"versio"}, 81, "command.unknown", `go-template-itos: there is no command "versio". Did you mean 'version'?`},
+ 	} {
+ 		var stdout, stderr bytes.Buffer
+ 		if code := run(t.Context(), c.args, strings.NewReader(""), &stdout, &stderr, diskAdapters()); code != c.code {
+@@ -195,7 +195,7 @@ func TestRunOfCompleteAnswersFromTheModelWithoutRunningACommand(t *testing.T) {
+ 	if code := run(t.Context(), []string{"__complete", ""}, strings.NewReader(""), &stdout, &stderr, diskAdapters()); code != 0 {
+ 		t.Fatalf("run of __complete returned %d, want 0", code)
+ 	}
+-	for _, want := range []string{"count", "version", "completion"} {
++	for _, want := range []string{"version", "completion"} {
+ 		if !strings.Contains(stdout.String(), want) {
+ 			t.Errorf("__complete does not offer %q\n%s", want, stdout.String())
+ 		}
+@@ -237,29 +237,3 @@ func TestRunOfVersionJSONGivesTheBuildsVersionAndCommit(t *testing.T) {
+ 		t.Errorf("commit = %v (present %v), want %q", commit, has, want)
+ 	}
+ }
+-
+-// A line longer than any reader's token limit is still one line and is
+-// counted whole, so the answer does not depend on the length of a line.
+-func TestCountReadsALineWholePastAnyTokenLimit(t *testing.T) {
+-	dir := t.TempDir()
+-	path := filepath.Join(dir, "long.txt")
+-	if err := os.WriteFile(path, []byte(strings.Repeat("x", 100000)+"\n"), 0o600); err != nil {
+-		t.Fatal(err)
+-	}
+-	var stdout, stderr bytes.Buffer
+-	code := run(t.Context(), []string{"count", path, "--json"}, strings.NewReader(""), &stdout, &stderr, diskAdapters())
+-	if code != 0 {
+-		t.Fatalf("run of count returned %d: %s", code, stderr.String())
+-	}
+-	// The file is written as JSON writes it, whose escaping is the encoder's
+-	// and not this test's: a Windows path holds backslashes, and the answer a
+-	// script reads is the one with them escaped.
+-	name, err := json.Marshal(path)
+-	if err != nil {
+-		t.Fatal(err)
+-	}
+-	want := `{"schema":1,"ok":true,"file":` + string(name) + `,"lines":1,"words":1}` + "\n"
+-	if got := stdout.String(); got != want {
+-		t.Errorf("standard output = %q, want %q", got, want)
+-	}
+-}
+diff --git a/cmd/go-template-itos/scenarios_test.go b/cmd/go-template-itos/scenarios_test.go
+index 17cda2c..0047411 100644
+--- a/cmd/go-template-itos/scenarios_test.go
++++ b/cmd/go-template-itos/scenarios_test.go
+@@ -11,13 +11,11 @@ import (
+ 	"github.com/cucumber/godog"
+ 
+ 	"github.com/itos-corp/go-template-itos/features"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port/porttest"
+ )
+ 
+ // The feature files run in process (decision 14): the steps of package
+ // features, through a driver that keeps every file in memory and runs
+-// go-template-itos through run with buffers and porttest's fake Files. This
++// go-template-itos through run with buffers. This
+ // is the default and builds no binary. The binary driver (features.TestFeatures)
+ // runs the same scenarios against the built program where CI opts in; a
+ // scenario only it can hold carries @binary-only and is left out here, never
+@@ -100,12 +98,8 @@ func (m *memory) Run(r features.Run) (features.Result, error) {
+ // inProcessAdapters is diskAdapters' twin: every port bound to porttest's
+ // fake over the memory. A new port is bound here by hand, and
+ // TestEveryPortIsBoundOnDiskAndInProcess fails until it is.
+-func (m *memory) inProcessAdapters() adapters {
+-	failures := map[string]port.ReadFailure{}
+-	for name := range m.folders {
+-		failures[name] = porttest.Unreadable(name)
+-	}
+-	return adapters{Files: porttest.Files{Data: m.files, Failures: failures}}
++func (*memory) inProcessAdapters() adapters {
++	return adapters{}
+ }
+ 
+ // cleanEnv unsets every GO_TEMPLATE_ITOS_ variable and sets the run's, and
+diff --git a/docs/CLI.md b/docs/CLI.md
+index e2e44cf..bf8d255 100644
+--- a/docs/CLI.md
++++ b/docs/CLI.md
+@@ -32,7 +32,7 @@ after it could be trusted: an interrupted run proves nothing, and a misused one
+ `internal/cli`'s `Precedence` holds the order and `ExitCode` applies it, and a code missing from
+ it is a defect of ours, exit 100. Only `internal/cli` turns problems into an exit code: a
+ domain's failures carry no code, rule or wording, and each slice's classifier,
+-`internal/slices/count/command/classify.go` for `count`, gives them theirs
++`classify.go` in its `command` package, gives them theirs
+ (`docs/architecture/08-crosscutting-concepts.md`).
+ 
+ ## Sources
+@@ -202,8 +202,8 @@ may repeat, but no command has one yet.
+ 
+ 35. Start each environment variable the CLI reads with `GO_TEMPLATE_ITOS_`, in uppercase with
+     underscores. Give one to a flag only where it is worth setting once for a shell, through
+-    kong's `env` tag. `GO_TEMPLATE_ITOS_JSON` is the one there is, read by `count` and
+-    `version`. (CLIG `#environment-variables`.)
++    kong's `env` tag. `GO_TEMPLATE_ITOS_JSON` is the one there is, read by every command
++    with `--json`. (CLIG `#environment-variables`.)
+ 36. Read settings in this order: flag, then environment variable, then configuration file. A flag
+     overrides its variable: `GO_TEMPLATE_ITOS_JSON=1` with `--no-json` prints the plain output.
+     There is no configuration file yet. (CLIG `#configuration`.)
+diff --git a/docs/architecture/04-solution-strategy.md b/docs/architecture/04-solution-strategy.md
+index d17c16e..63e84cd 100644
+--- a/docs/architecture/04-solution-strategy.md
++++ b/docs/architecture/04-solution-strategy.md
+@@ -9,16 +9,7 @@ never another slice.
+ flowchart TD
+   cmd["cmd/go-template-itos<br/>assembly"]
+   ui["internal/cli<br/>the UI every slice shares"]
+-  slice["internal/slices/count/command<br/>the slice"]
+-  sadp["internal/slices/count/stdin<br/>the slice's adapter"]
+-  domain["internal/engine/counting/domain"]
+-  port["internal/engine/counting/port<br/>and port/porttest"]
+-  adapter["internal/engine/counting/disk"]
+-  cmd --> ui & slice & sadp & adapter & domain & port
+-  slice --> ui & domain & port
+-  sadp --> port
+-  domain --> port
+-  adapter --> port
++  cmd --> ui
+ ```
+ 
+ An arrow is an import the rules allow. Every arrow not drawn is refused.
+@@ -29,7 +20,7 @@ An arrow is an import the rules allow. Every arrow not drawn is refused.
+   touches the disk, standard input or a process.
+ - **A slice is a command.** Its `command` package holds the command line, the `Query` of domain
+   values and the handler that calls the engine through its port. A second command is a new slice
+-  beside `count`, never an import of it.
++  beside the others, never an import of one.
+ - **`internal/cli` is the UI**. It imports nothing of the project's: it turns problems into
+   an exit code and prints the plain or JSON answer (decision 13), so no domain carries a code.
+ - **`cmd/go-template-itos` assembles** every package: the context, the interrupts, the adapters.
+diff --git a/docs/architecture/05-building-block-view.md b/docs/architecture/05-building-block-view.md
+index 2a76fb5..d0cf078 100644
+--- a/docs/architecture/05-building-block-view.md
++++ b/docs/architecture/05-building-block-view.md
+@@ -8,12 +8,6 @@ through their ports. `docs/go.md` lists the packages and the import rules that h
+ | --- | --- | --- | --- | --- |
+ | Assembly | `cmd/go-template-itos` | `main` and `run`: the context, the interrupts, the adapters, kong's bindings | everything of ours | `kong`; `architecture-check` lets it in |
+ | UI | `internal/cli` | `Precedence`, problems, flags, the JSON and plain answers, completion, interrupts | nothing of ours | `ui` |
+-| Slice | `internal/slices/count/command` | The `count` command line, its `Query` and `Handler`, `Classify` (its failures into problems) and `Input` (the checked argument) | `internal/cli`, engines, its own adapters | `command`, `architecture-check` |
+-| Slice adapter | `internal/slices/count/stdin` | Standard input for `-`; stops with `Cancelled`; hands any other path to a fallback | the engine's port | `adapter` |
+-| Domain | `internal/engine/counting/domain` | Counting of lines and words and its result | the standard library packages its rule lists, other engines | `domain` |
+-| Port | `internal/engine/counting/port` | `Files` and its sealed failures, `Missing`, `Unreadable` and `Cancelled` | the same short list; no `os` or `net` | `port`, `store-ports-io` |
+-| Fake and suite | `internal/engine/counting/port/porttest` | The in-memory `Files` and `FilesContract` | the standard library, engines | `porttest` |
+-| Engine adapter | `internal/engine/counting/disk` | Read-only disk access, OS errors turned into the port's failures | its engine's port | `adapter` |
+ | Features | `features` | The scenarios and the harness of both drivers | the harness's own packages | the scenarios, not lint |
+ 
+ `internal/version` says what the build is. It is not a command.
+diff --git a/docs/architecture/08-crosscutting-concepts.md b/docs/architecture/08-crosscutting-concepts.md
+index a07498e..8ff1103 100644
+--- a/docs/architecture/08-crosscutting-concepts.md
++++ b/docs/architecture/08-crosscutting-concepts.md
+@@ -11,7 +11,7 @@ A port is an interface in its engine's `port` package, and each method takes a
+ a sealed set: an interface with an unexported marker method, annotated `//sumtype:decl`, its
+ kinds plain types that name what went wrong without an OS's own errors (`Missing`,
+ `Unreadable` and `Cancelled` for `Files`). Each slice has one classifier, `Classify` in
+-`internal/slices/count/command`, that gives every kind its problem in one switch;
++its `command` package, that gives every kind its problem in one switch;
+ gochecksumtype refuses the switch when a kind is left out. `cmd` hands the classifiers to
+ `internal/cli`, which imports no domain, and an error none claims is a bug, exit 100
+ (decision 13, and the opening of `docs/CLI.md`).
+@@ -70,7 +70,7 @@ is fixed in the work, never by weakening the check. Tools are pinned (`docs/upgr
+ 
+ 1. Specify it: `features/<command>.feature` and its steps in `features/steps.go`; commit the
+    steps red, scenarios `@wip`.
+-2. Add `internal/slices/<command>/command`, laid out as `internal/slices/count/command`:
++2. Add `internal/slices/<command>/command`, laid out as the layout in `docs/go.md`:
+    its kong struct, `Query`, `Handler` and `Classify`. Use engines through their ports.
+ 3. Bind it in `cmd/go-template-itos/main.go` and hand its classifier to the UI.
+ 4. Add a port to `adapters` on disk and in process if the command needs a new one.
+diff --git a/docs/go.md b/docs/go.md
+index 13dce79..23bb27a 100644
+--- a/docs/go.md
++++ b/docs/go.md
+@@ -15,26 +15,11 @@ is a slice that uses engines through their ports and never another slice.
+ - An engine is `internal/engine/<name>/{domain,port,port/porttest,<adapter>}`.
+ - A slice is `internal/slices/<cmd>/{command,domain,port,<adapter>}`.
+ 
+-The counting example is one engine, `internal/engine/counting`:
+-
+-- `domain` owns counting and its result, and reads input only through its port. A function that
+-  calls the port takes a `context.Context` first (decision 7); pure logic, such as counting
+-  bytes, takes none.
+-- `port` declares `Files` and its sealed set of failures: `Missing`, `Unreadable` and
+-  `Cancelled`. `Files.Read` takes the context first.
+-- `port/porttest` holds our in-memory fake of `Files` for the tests.
+-- `disk` is the adapter that reads real files and translates OS errors into the port's failures.
+-
+-The `count` command is one slice, `internal/slices/count`:
+-
+-- `command` is the command, named for it. Its kong struct and `Run` are the UI; its `Query`,
+-  carrying domain values, and `Handler.Handle(ctx, q)`, which only calls the engine through its
+-  port, are the application. `Run` assembling the `Query` from kong's flags is the one copy the
+-  layout accepts. `Classify` is the slice's classifier: it gives the port's failures their
+-  problems, so `internal/cli` need not know them. `Input` is the checked file argument.
+-- `stdin` is the slice's adapter of the engine's port: it reads standard input for `-`, stops
+-  with `Cancelled` once the context is done, and hands every other path to a fallback it is
+-  given. It imports nothing of ours but the port.
++A command that has an engine lays it out as above: `domain` owns the behaviour and reads input only
++through its port; `port` declares the port and its sealed failures and takes the context first
++(decision 7); `port/porttest` holds our in-memory fake and its contract suite; the adapter
++translates the outside world's errors into the port's failures. Its slice's `command` package
++holds the kong struct, `Run`, the `Query` and `Handler`, and `Classify`, the slice's classifier.
+ 
+ Around them:
+ 
+@@ -44,11 +29,11 @@ Around them:
+   flag from an unknown command by the fork's typed parse errors, and stops a command on Ctrl-C
+   (decision 8).
+ - `cmd/go-template-itos` assembles everything: it makes the context, feeds the interrupts to
+-  `internal/cli`, hands it each slice's classifier, gives `stdin` the disk as its fallback, and
++  `internal/cli`, hands it each slice's classifier, gives each slice its adapters, and
+   hands the context and the handler to `Run` through kong's bindings. It is the only place that knows every package.
+ - `internal/version` says what the build is. It is not a command.
+ 
+-The domain is shared, not part of any command, so a second command reuses counting through its
++The domain is shared, not part of any command, so a second command reuses an engine through its
+ port without reaching into another command's package. A context carries cancellation and
+ deadlines only, always as the first parameter and never in a struct or as a value.
+ 
+@@ -122,32 +107,25 @@ under `internal/`, which no other module can import, so nothing outside reaches
+ 
+ | Edge                  | Input                                   | Checked value                                  | Where it is checked                                                                                  |
+ | --------------------- | --------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+-| Command line          | `count`'s file argument                 | `command.Input` (path, or `-` for stdin)       | `command.NewInput`, called by `Run`; an empty argument or one with a NUL byte is `count.input-invalid` |
+ | Command line          | `--json` and `--no-json`                | kong's bool, in the command's `CLI`          | `internal/cli`'s `Flags` mappers and hook: a value, or a second giving, is `flags.switch-value` or `flags.repeated` |
+ | Command line          | an unknown flag or command              | none: refused                                  | kong's parse, told by its typed errors in `internal/cli`'s `ParseProblem`: `flags.unknown`, `command.unknown` |
+ | Command line          | `completion`'s shell                    | kong's enum                                    | kong's `enum` tag, refused as a usage failure                                                        |
+ | Environment           | `GO_TEMPLATE_ITOS_JSON`                 | the same bool as `--json`                      | kong's `env` tag, through the same mappers; the variable is not the flag, so it is never given twice |
+-| Standard input        | the bytes behind `-`                    | `[]byte` from the Files port                   | `stdin.Files.Read`: a read that fails or is cancelled is a typed `port.ReadFailure`; the bytes are only counted, never interpreted |
+-| Files                 | the bytes of the named file             | `[]byte` from the Files port                   | `disk.Files.Read`: a missing or unreadable file is a typed `port.ReadFailure`                        |
+ | Build                 | the version and commit stamped by the linker | strings                                   | `internal/version`, which only prints them; none is parsed                                           |
+ 
+ ## Tests
+ 
+ The domain's unit tests use the `porttest` fake and assert results and typed failures.
+ The disk adapter's tests use real temporary files, since translating OS errors is what
+-the adapter does. The `count` slice's tests use the fake too, standard input being its `-`
+-key; reading standard input, and stopping when the context is done, is `internal/stdin`'s,
+-held by its own tests. The scenarios in `features/` run under two drivers (decision 14): in process by default, through
++the adapter does. A slice's tests use the fake too. The scenarios in `features/` run under two drivers (decision 14): in process by default, through
+ `cmd`'s `run` with buffers and the `porttest` fake, and as the built binary where
+ `GO_TEMPLATE_ITOS_FEATURES_BINARY_DRIVER=1` is set, which CI sets. A scenario only the binary can
+ hold, an interrupt or the build's stamp, is tagged `@binary-only`. The binary driver interrupts the
+ program once it waits on an open standard input to show the 130 exit. A second Ctrl-C
+ ending the process at once is held by `internal/cli`'s unit tests, which feed it fake
+-interrupts on every system: `count` has no cleanup for a scenario to see skipped.
++interrupts on every system.
+ 
+-Properties use `pgregory.net/rapid` and live in the domain's tests. The counting property
+-joins newline-terminated pieces and checks that their counts add. Arbitrary concatenation
+-can join two words, so it is not promised to be additive. Every run sets
++Properties use `pgregory.net/rapid` and live in the domain's tests. Every run sets
+ `RAPID_CHECKS=1`: one new random case per property, as fast as an example test, with the
+ seed printed on failure. The nightly runs them at a thousand checks (below).
+ 
+@@ -175,9 +153,7 @@ with each platform's paths, shell and line endings.
+   `go-test-json-*` artifacts (`itos-cc tests report --nightly-red`), and a green night closes it.
+ 
+ A failure the nightly finds is fixed by a regression test, or by committing the fuzz input or the
+-property's fail file it printed, which every push then replays. `FuzzCount` in the counting
+-domain and `FuzzNewInput` in the count slice are the examples: add a target wherever hostile input
+-enters.
++property's fail file it printed, which every push then replays. Add a fuzz target wherever hostile input enters.
+ 
+ GitHub schedules a workflow from the default branch only. A project whose default branch has the
+ code gets the nightly from its `schedule`.
+diff --git a/docs/security.md b/docs/security.md
+index 4d8e4be..9218f60 100644
+--- a/docs/security.md
++++ b/docs/security.md
+@@ -3,10 +3,8 @@
+ Do not put credentials in committed files, fixtures or logs. The project's owner and module
+ path identify a public project, not authentication data.
+ 
+-The counting domain accesses input through its Files port. Its disk adapter reads files without
+-executing or modifying their contents. It is not a filesystem sandbox; a caller must decide
+-which paths it permits. The `count` CLI reads the path its own arguments name and writes no
+-file, so what a script may read is the script's decision, not the binary's.
++The command line reads the paths and input its own arguments name and writes no file unless a
++command says so, so what a script may read is the script's decision, not the binary's.
+ 
+ Dependencies are locked with go.mod/go.sum and verified in CI. Tools keep their checked pins,
+ upstream identities, licenses and notices. Go's vulnerability scan examines used dependencies,
+diff --git a/features/README.md b/features/README.md
+index 8b0f5e6..c7a8db6 100644
+--- a/features/README.md
++++ b/features/README.md
+@@ -105,7 +105,7 @@ formatter (`name:file`) beside the pretty output, and a relative file is the mod
+ | `@smoke`          | In the smoke set every CI run includes: one live scenario of each feature file.      |
+ 
+ **IDs.** `<AREA>` is one word in capitals for the area of behaviour, and one feature file holds
+-one area: `COUNT` is `count.feature`, `CLI` is `cli.feature`, `COMPL` is `completion.feature`.
++one area: `CLI` is `cli.feature`, `COMPL` is `completion.feature`.
+ `<nn>` counts up within the area from `01`; a removed scenario's number is not given again. A new
+ area gets a new word and a new file.
+ 
+diff --git a/features/cli.feature b/features/cli.feature
+index 6bf5d9b..edba5ee 100644
+--- a/features/cli.feature
++++ b/features/cli.feature
+@@ -77,7 +77,7 @@ Feature: The command line
+     Then it exits with code 80
+     And its error output says "extra"
+ 
+-  # A script reads the version as JSON, as it reads count's: one object on one
++  # A script reads the version as JSON, as it reads any command's: one object on one
+   # line, schema 1, with the version and the commit the build was stamped with.
+   # A build that knows no commit leaves the commit key out, as its text has no
+   # second line; the harness always stamps one, so the unit tests show that.
+@@ -104,7 +104,7 @@ Feature: The command line
+     And the first line of its standard output is "go-template-itos" and the stamped version
+     And the second line of its standard output is "commit" and the stamped commit
+ 
+-  # As count's help does, version's names the shape of its --json object, so a
++  # As any command's help does, version's names the shape of its --json object, so a
+   # script's author needs no source to read it.
+   @ID-CLI-13 @T-34
+   Scenario: version's help names its JSON shape
+@@ -112,29 +112,6 @@ Feature: The command line
+     Then it exits with code 0
+     And its standard output says "--json prints one object: schema 1, ok true, version, and commit when the build knows it."
+ 
+-  # Decision 8: an interrupt cancels the command's context, so a command waiting on
+-  # its input stops promptly, and it exits 130 on every system, saying so once. The
+-  # step interrupts only once the binary waits on its input: os.Interrupt on Linux
+-  # and macOS, CTRL_BREAK_EVENT to the binary's own process group on Windows, which
+-  # Go reports as the same signal. The input is left open, so nothing but the
+-  # interrupt can end the wait.
+-  @ID-CLI-14 @cli-ctrl-c @binary-only
+-  Scenario: an interrupt while count waits on standard input exits 130 and says so
+-    When go-template-itos runs with "count -" and its standard input left open
+-    And it is interrupted while it waits
+-    Then it exits with code 130
+-    And its error output says "interrupted"
+-    And its standard output is empty
+-
+-  # Under --json the interrupt is a failure like any other: one object, ok false,
+-  # its problem's rule what a script matches on.
+-  @ID-CLI-15 @cli-ctrl-c @binary-only
+-  Scenario: an interrupt under --json prints the interrupted problem
+-    When go-template-itos runs with "count - --json" and its standard input left open
+-    And it is interrupted while it waits
+-    Then it exits with code 130
+-    And its JSON output names the problem "interrupted"
+-
+   # The problem names the command as it was written, in a key of its own beside the
+   # rule, so a script reads it without parsing a sentence, and the fix says the one
+   # meant. With --json nothing goes to stderr.
+diff --git a/features/completion.feature b/features/completion.feature
+index 7a87cb1..7ba8566 100644
+--- a/features/completion.feature
++++ b/features/completion.feature
+@@ -26,13 +26,6 @@ Feature: Shell completion
+     And its standard output lists "--json"
+     And the last line of its standard output is ":none"
+ 
+-  # count's argument is a path, so the shell is the one that knows the file names.
+-  @ID-COMPL-03 @count-cli
+-  Scenario: a command's argument is left to the shell's completion of file names
+-    When go-template-itos runs with "__complete count ''"
+-    Then it exits with code 0
+-    And the last line of its standard output is ":files"
+-
+   @ID-COMPL-04 @count-cli
+   Scenario Outline: completion prints a script for <shell> that asks go-template-itos
+     When go-template-itos runs with "completion <shell>"
+diff --git a/features/count.feature b/features/count.feature
+deleted file mode 100644
+index c4f37af..0000000
+--- a/features/count.feature
++++ /dev/null
+@@ -1,176 +0,0 @@
+-@phase-1
+-Feature: Count
+-  What a person of a project made from this template observes from
+-  go-template-itos count <file>: the logical lines and the Unicode-whitespace words the
+-  Go foundation already counts, with - reading standard input and no implicit default
+-  action. A human run prints the counts on stdout and the use-json hint on stderr, and
+-  never the input's contents. --json prints one object, schema 1, with ok, file (the
+-  argument as given, - for standard input), lines and words, and it prints the hint
+-  nowhere. Every failure prints its own object, ok false, with problems carrying rule,
+-  message and fix, and with --json nothing is printed on stderr. The exit code comes from
+-  the kind of the error, in the count slice's classifier alone: 80 for a usage failure, 82
+-  for an input that is missing (count.input-missing) or otherwise unreadable, a directory
+-  included (count.input-unreadable). A kind no classifier claims is the 100 of an
+-  unclassified bug, never a child status passed through, and count itself never refuses
+-  with 1. No arguments and --help print help on stdout with exit 0, while count without
+-  its file is a usage failure. --help and --version are actions; --json is a negatable switch with
+-  GO_TEMPLATE_ITOS_JSON, the project's name in upper case. -- ends the options and flags
+-  are accepted in any position.
+-
+-  # A file whose last line has no newline still counts, CRLF is one separator and
+-  # punctuation stays inside a word, so the counts a person reads are the foundation's
+-  # and not a second rule written in the UI.
+-  # Smoke: count prints a file's lines and words, the command's central path.
+-  @smoke @ID-COUNT-01 @count-cli
+-  Scenario: count prints a file's lines and words and hints at --json
+-    Given the file "notes.txt" contains "one two three", "four five"
+-    When go-template-itos runs with "count notes.txt"
+-    Then it exits with code 0
+-    And its standard output says "notes.txt: lines 2, words 5"
+-    And its error output says "go-template-itos: for scripts, use --json"
+-
+-  # The counts are for people, never the file's own text: an input holding a secret
+-  # must not reach the output.
+-  @ID-COUNT-02 @count-cli
+-  Scenario: count never prints what it read
+-    Given the file "secret.txt" contains "hunter2"
+-    When go-template-itos runs with "count secret.txt"
+-    Then it exits with code 0
+-    And its standard output does not say "hunter2"
+-
+-  @ID-COUNT-03 @count-cli
+-  Scenario: count reads standard input where the argument is -
+-    Given standard input holds "one two three"
+-    When go-template-itos runs with "count -"
+-    Then it exits with code 0
+-    And its standard output says "-: lines 1, words 3"
+-
+-  @ID-COUNT-04 @count-cli
+-  Scenario: --json prints one object with the file, its lines and its words
+-    Given the file "notes.txt" contains "one two three", "four five"
+-    When go-template-itos runs with "count notes.txt --json"
+-    Then it exits with code 0
+-    And its JSON output gives file "notes.txt", 2 lines and 5 words
+-    And its error output does not say "--json"
+-
+-  # Standard input is named - in the object too, so a script needs no second rule to
+-  # tell where the counts came from.
+-  @ID-COUNT-05 @count-cli
+-  Scenario: --json names standard input as the argument it was given
+-    Given standard input holds "one two three"
+-    When go-template-itos runs with "count - --json"
+-    Then it exits with code 0
+-    And its JSON output gives file "-", 1 lines and 3 words
+-
+-  # A switch that can be declined, never --json [yes|no]. Its environment variable
+-  # is not the flag, so declining it on the command line is giving it once.
+-  @ID-COUNT-06 @count-cli
+-  Scenario: --no-json declines the switch its environment variable turns on
+-    Given the file "notes.txt" contains "one two three", "four five"
+-    When go-template-itos runs with "count notes.txt --no-json" and the environment "GO_TEMPLATE_ITOS_JSON=1"
+-    Then it exits with code 0
+-    And its standard output says "notes.txt: lines 2, words 5"
+-
+-  @ID-COUNT-07 @count-cli
+-  Scenario: GO_TEMPLATE_ITOS_JSON turns the JSON on for a shell
+-    Given the file "notes.txt" contains "one two three", "four five"
+-    When go-template-itos runs with "count notes.txt" and the environment "GO_TEMPLATE_ITOS_JSON=1"
+-    Then it exits with code 0
+-    And its JSON output gives file "notes.txt", 2 lines and 5 words
+-
+-  # -- ends the options and an option-argument is never read as a flag, so a file
+-  # whose name starts with a dash is still counted. --json comes before the --,
+-  # which ends the options: after it --json is a file's name, not a switch.
+-  @ID-COUNT-08 @count-cli
+-  Scenario: -- ends the options so a name starting with - is a file
+-    Given the file "-draft.txt" contains "one two"
+-    When go-template-itos runs with "count --json -- -draft.txt"
+-    Then it exits with code 0
+-    And its JSON output gives file "-draft.txt", 1 lines and 2 words
+-
+-  # bufio.Scanner's default token is 64 KiB: a line past it must still be one line and
+-  # be counted whole, or the answer would quietly depend on the length of a line.
+-  @ID-COUNT-09 @count-cli
+-  Scenario: a line longer than a scanner's token limit is counted whole
+-    Given the file "long.txt" holds a line of 100000 characters
+-    When go-template-itos runs with "count long.txt --json"
+-    Then it exits with code 0
+-    And its JSON output gives file "long.txt", 1 lines and 1 words
+-
+-  # Exit 82 is the environment's, not a refusal: the input the person named is not
+-  # there. The rule ID is what a script matches on, not the sentence.
+-  @ID-COUNT-10 @count-cli
+-  Scenario: a missing file exits 82 with count.input-missing
+-    When go-template-itos runs with "count absent.txt --json"
+-    Then it exits with code 82
+-    And its JSON output names the problem "count.input-missing"
+-    And its JSON output gives the subject "file" as "absent.txt"
+-
+-  # A directory exists and still cannot be read as bytes; a platform says so
+-  # differently, the kind and the code are the same.
+-  @ID-COUNT-11 @count-cli
+-  Scenario: a directory exits 82 with count.input-unreadable
+-    Given an empty folder "adirectory"
+-    When go-template-itos runs with "count adirectory --json"
+-    Then it exits with code 82
+-    And its JSON output names the problem "count.input-unreadable"
+-
+-  # With --json even a failure is one object, and every problem says what to do next,
+-  # not only what went wrong: a script reads the rule and prints the fix.
+-  @ID-COUNT-12 @count-cli
+-  Scenario: a JSON failure carries a rule, a message and a fix for each problem
+-    When go-template-itos runs with "count absent.txt --json"
+-    Then it exits with code 82
+-    And its JSON output gives each problem a rule, a message and a fix
+-    And its JSON output gives the subject "file" as "absent.txt"
+-    And its error output is empty
+-
+-  @ID-COUNT-13 @count-cli
+-  Scenario: count without its file is a usage failure
+-    When go-template-itos runs with "count"
+-    Then it exits with code 80
+-    And its error output says "count"
+-    And its error output does not say "EOL"
+-
+-  # No implicit default action: with nothing to do the program says what it can do,
+-  # on stdout, and succeeds.
+-  @ID-COUNT-14 @count-cli
+-  Scenario: no arguments print the help on stdout and exit 0
+-    When go-template-itos runs with ""
+-    Then it exits with code 0
+-    And its standard output says "count"
+-    And its standard output says "completion"
+-    And its error output does not say "count"
+-
+-  # The help of a command gives the shape of its --json output and every exit code it
+-  # can return, so the two agree without a reader holding the source. The wording below
+-  # is what the help must hold, because a scenario checks it and a script reads it.
+-  @ID-COUNT-15 @count-cli
+-  Scenario: count's help names its JSON shape and its exit codes
+-    When go-template-itos runs with "count --help"
+-    Then it exits with code 0
+-    And its standard output says "--json prints one object: schema 1, ok true, file the argument, lines and words."
+-    And its standard output says "Exit codes:"
+-    And its standard output says "0  success"
+-    And its standard output says "80  the command line is wrong"
+-    And its standard output says "82  the input is missing or cannot be read"
+-    And its standard output says "100  an error nothing classified, a bug"
+-
+-  # Decision 8 gives every command the exit code 130, so count's help lists it
+-  # beside the codes count returns of its own.
+-  @ID-COUNT-16 @cli-ctrl-c
+-  Scenario: count's help names the interrupt's exit code
+-    When go-template-itos runs with "count --help"
+-    Then it exits with code 0
+-    And its standard output says "130  interrupted"
+-
+-  # The argument is checked where it enters, into a value the rest trusts: an empty
+-  # one names no file, and it is refused as given, never repaired into standard input
+-  # or the folder it might mean.
+-  @ID-COUNT-17 @count-cli
+-  Scenario: an empty file argument is refused as input no one can read
+-    When go-template-itos runs with "count '' --json"
+-    Then it exits with code 80
+-    And its JSON output names the problem "count.input-invalid"
+-    And its JSON output gives the subject "file" as ""
+-    And its error output is empty
+diff --git a/features/steps.go b/features/steps.go
+index 614eb0f..f07f3f3 100644
+--- a/features/steps.go
++++ b/features/steps.go
+@@ -189,22 +189,10 @@ func Initialize(sc *godog.ScenarioContext, d Driver) {
+ 	// The --json object, as a script reads it.
+ 	sc.Step(`^its JSON output gives the subject "([^"]*)" as "([^"]*)"$`, w.jsonGivesSubject)
+ 	sc.Step(`^its JSON output names the problem "([^"]*)"$`, w.jsonNamesProblem)
+-	sc.Step(`^its JSON output gives file "([^"]*)", (\d+) lines and (\d+) words$`, w.jsonGivesCounts)
+ 	sc.Step(`^its JSON output gives each problem a rule, a message and a fix$`, w.jsonProblemsComplete)
+ 	sc.Step(`^its JSON output gives the stamped version and commit$`, w.jsonGivesBuild)
+ 	sc.Step(`^its standard output is one line$`, w.stdoutIsOneLine)
+ 
+-	// The fixtures a scenario asks for. godog takes one parameter per
+-	// capturing group and none variadic, so the second text is its own
+-	// group, empty where the scenario names one.
+-	sc.Step(`^the file "([^"]*)" contains "([^"]*)"(?:, "([^"]*)")?$`, func(name, first, second string) error {
+-		texts := []string{first}
+-		if second != "" {
+-			texts = append(texts, second)
+-		}
+-		return w.fileContains(name, texts...)
+-	})
+-	sc.Step(`^the file "([^"]*)" holds a line of (\d+) characters$`, w.fileHoldsLine)
+ 	sc.Step(`^standard input holds "([^"]*)"$`, func(text string) error {
+ 		w.stdin = text
+ 		return nil
+@@ -302,21 +290,6 @@ func commandWords(line string) ([]string, error) {
+ 
+ // Fixture steps.
+ 
+-// fileContains writes name in the scenario's folder, one line per text the
+-// scenario named, each ending in the newline a text file's last line has.
+-func (w *world) fileContains(name string, texts ...string) error {
+-	if len(texts) == 0 || texts[0] == "" {
+-		return fmt.Errorf("the file %q is given no text to contain", name)
+-	}
+-	return w.d.Write(name, []byte(strings.Join(texts, "\n")+"\n"))
+-}
+-
+-// fileHoldsLine writes name holding one line of count characters, long
+-// enough to beat a token limit a reader might have, and no other line.
+-func (w *world) fileHoldsLine(name string, count int) error {
+-	return w.d.Write(name, []byte(strings.Repeat("x", count)+"\n"))
+-}
+-
+ // emptyFolder makes a folder in the scenario's folder.
+ func (w *world) emptyFolder(name string) error {
+ 	return w.d.Mkdir(name)
+@@ -406,32 +379,6 @@ func (w *world) jsonGivesSubject(key, value string) error {
+ 	return fmt.Errorf("no problem of the JSON output has %s %q\n%s", key, value, w.report())
+ }
+ 
+-// jsonGivesCounts is whether the success object's file is file, its lines
+-// the count and its words the count.
+-func (w *world) jsonGivesCounts(file string, lines, words int) error {
+-	object, err := w.json()
+-	if err != nil {
+-		return err
+-	}
+-	if object["ok"] != true {
+-		return fmt.Errorf("the JSON output's ok is %v, not true\n%s", object["ok"], w.report())
+-	}
+-	for _, want := range []struct {
+-		key  string
+-		got  any
+-		want any
+-	}{
+-		{"file", object["file"], file},
+-		{"lines", numberOf(object["lines"]), lines},
+-		{"words", numberOf(object["words"]), words},
+-	} {
+-		if want.got != want.want {
+-			return fmt.Errorf("the JSON output's %s is %v, not %v\n%s", want.key, want.got, want.want, w.report())
+-		}
+-	}
+-	return nil
+-}
+-
+ // jsonGivesBuild is whether the success object of version --json is schema
+ // 1 and ok, and gives the version and the commit the harness stamped.
+ func (w *world) jsonGivesBuild() error {
+@@ -485,10 +432,3 @@ func (w *world) jsonProblemsComplete() error {
+ 	}
+ 	return nil
+ }
+-
+-// numberOf is the number a decoded JSON value holds, a float64 as encoding/
+-// json decodes every number into.
+-func numberOf(value any) int {
+-	number, _ := value.(float64)
+-	return int(number)
+-}
+diff --git a/internal/engine/counting/disk/files.go b/internal/engine/counting/disk/files.go
+deleted file mode 100644
+index 7e13f93..0000000
+--- a/internal/engine/counting/disk/files.go
++++ /dev/null
+@@ -1,37 +0,0 @@
+-// Package disk adapts read-only operating-system file access to the counting
+-// domain's Files port.
+-package disk
+-
+-import (
+-	"context"
+-	"errors"
+-	"io/fs"
+-	"os"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-)
+-
+-// Files reads input files from the local filesystem.
+-type Files struct{}
+-
+-var _ port.Files = Files{}
+-
+-// Read reads path without modifying or executing its contents and translates
+-// operating-system errors into the port's typed failures. It does not act on
+-// ctx: a file's read ends at once, so an interrupt has nothing here to cut
+-// short. One that waits, a named pipe's, ends on a second interrupt, which
+-// ends the process at once (decision 8).
+-func (Files) Read(ctx context.Context, path string) ([]byte, port.ReadFailure) {
+-	data, err := os.ReadFile(path) //nolint:gosec // caller selects the input path through the Files port
+-	if err != nil {
+-		return nil, classifyReadError(path, err)
+-	}
+-	return data, nil
+-}
+-
+-func classifyReadError(path string, err error) port.ReadFailure {
+-	if errors.Is(err, fs.ErrNotExist) {
+-		return &port.Missing{Path: path}
+-	}
+-	return &port.Unreadable{Path: path}
+-}
+diff --git a/internal/engine/counting/disk/files_test.go b/internal/engine/counting/disk/files_test.go
+deleted file mode 100644
+index 72fcab7..0000000
+--- a/internal/engine/counting/disk/files_test.go
++++ /dev/null
+@@ -1,97 +0,0 @@
+-package disk
+-
+-import (
+-	"errors"
+-	"fmt"
+-	"io/fs"
+-	"os"
+-	"path/filepath"
+-	"testing"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port/porttest"
+-)
+-
+-// TestFilesReadExistingFile reads a file from disk, which the one real adapter exists for.
+-//
+-//itoscc:smoke
+-func TestFilesReadExistingFile(t *testing.T) {
+-	path := filepath.Join(t.TempDir(), "input.txt")
+-	want := []byte("read only\n")
+-	if err := os.WriteFile(path, want, 0o600); err != nil {
+-		t.Fatal(err)
+-	}
+-	got, err := (Files{}).Read(t.Context(), path)
+-	if err != nil {
+-		t.Fatal(err)
+-	}
+-	if string(got) != string(want) {
+-		t.Errorf("Read() = %q, want %q", got, want)
+-	}
+-	contents, readErr := os.ReadFile(path)
+-	if readErr != nil || string(contents) != string(want) {
+-		t.Errorf("Read() changed the input to %q, %v", contents, readErr)
+-	}
+-}
+-
+-func TestFilesReadMissingPathAsTypedFailure(t *testing.T) {
+-	path := filepath.Join(t.TempDir(), "absent")
+-	_, err := (Files{}).Read(t.Context(), path)
+-	var missing *port.Missing
+-	if !errors.As(err, &missing) || missing.Path != path {
+-		t.Fatalf("Read() error = %T %v, want typed Missing for %q", err, err, path)
+-	}
+-}
+-
+-func TestClassifyReadErrorUsesPortFailures(t *testing.T) {
+-	tests := []struct {
+-		name        string
+-		cause       error
+-		wantMissing bool
+-	}{
+-		{name: "missing", cause: fmt.Errorf("open failed: %w", fs.ErrNotExist), wantMissing: true},
+-		{name: "unreadable", cause: errors.New("read failed")},
+-	}
+-	for _, test := range tests {
+-		t.Run(test.name, func(t *testing.T) {
+-			err := classifyReadError("input", test.cause)
+-			var missing *port.Missing
+-			var unreadable *port.Unreadable
+-			if test.wantMissing && !errors.As(err, &missing) {
+-				t.Errorf("classification %T = %v, want Missing", err, err)
+-			}
+-			if test.wantMissing && missing != nil && missing.Path != "input" {
+-				t.Errorf("missing path = %q, want input", missing.Path)
+-			}
+-			if !test.wantMissing && !errors.As(err, &unreadable) {
+-				t.Errorf("classification %T = %v, want Unreadable", err, err)
+-			}
+-			if !test.wantMissing && unreadable != nil && unreadable.Path != "input" {
+-				t.Errorf("unreadable path = %q, want input", unreadable.Path)
+-			}
+-		})
+-	}
+-}
+-
+-func TestDiskFilesHoldTheFilesContract(t *testing.T) {
+-	porttest.FilesContract(t, func() porttest.FilesCase {
+-		dir := t.TempDir()
+-		content := []byte("one two\nthree\n")
+-		present := filepath.Join(dir, "present.txt")
+-		if err := os.WriteFile(present, content, 0o600); err != nil {
+-			t.Fatal(err)
+-		}
+-		// A directory exists and cannot be read as a file, on every OS.
+-		unreadable := filepath.Join(dir, "directory")
+-		if err := os.Mkdir(unreadable, 0o700); err != nil {
+-			t.Fatal(err)
+-		}
+-		return porttest.FilesCase{
+-			Files:      Files{},
+-			Present:    present,
+-			Content:    content,
+-			Absent:     filepath.Join(dir, "absent"),
+-			Unreadable: unreadable,
+-		}
+-	})
+-}
+diff --git a/internal/engine/counting/domain/count.go b/internal/engine/counting/domain/count.go
+deleted file mode 100644
+index d0f1792..0000000
+--- a/internal/engine/counting/domain/count.go
++++ /dev/null
+@@ -1,37 +0,0 @@
+-// Package counting owns the private example's file-counting behavior.
+-package counting
+-
+-import (
+-	"bytes"
+-	"context"
+-	"strings"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-)
+-
+-// Result is the number of logical lines and whitespace-delimited words.
+-type Result struct {
+-	Lines int
+-	Words int
+-}
+-
+-// Count counts logical lines and words in data. A terminal LF ends the last
+-// line rather than starting another one; CRLF has one LF separator. Fields
+-// uses Go's Unicode whitespace rules and preserves punctuation within words.
+-func Count(data []byte) Result {
+-	lines := bytes.Count(data, []byte{'\n'})
+-	if len(data) > 0 && data[len(data)-1] != '\n' {
+-		lines++
+-	}
+-	return Result{Lines: lines, Words: len(strings.Fields(string(data)))}
+-}
+-
+-// File counts the contents of path through the Files port, passing ctx on to
+-// the port's read.
+-func File(ctx context.Context, files port.Files, path string) (Result, error) {
+-	data, failure := files.Read(ctx, path)
+-	if failure != nil {
+-		return Result{}, failure
+-	}
+-	return Count(data), nil
+-}
+diff --git a/internal/engine/counting/domain/count_fuzz_test.go b/internal/engine/counting/domain/count_fuzz_test.go
+deleted file mode 100644
+index ace8800..0000000
+--- a/internal/engine/counting/domain/count_fuzz_test.go
++++ /dev/null
+@@ -1,54 +0,0 @@
+-package counting_test
+-
+-import (
+-	"bytes"
+-	"testing"
+-	"unicode/utf8"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/domain"
+-)
+-
+-// FuzzCount holds Count to what no input may break, whatever bytes a file holds: the figures are
+-// bounded by the input's size, a final LF ends a line without adding one, and a word is told
+-// apart from the next by whitespace alone. Go runs the seeds with every go test; the nightly
+-// (tools/bin/nightly-fuzz) is where the fuzzer explores. A failing input it writes under
+-// testdata/fuzz is kept by committing that file, which every later run replays.
+-func FuzzCount(f *testing.F) {
+-	for _, seed := range []string{
+-		"", "x", "one\n", "\n\n", "one\r\ntwo\nthree", "a b,\tc!",
+-		"a\xffb", "\xff\xfe\x00", " \n \n", "tab\tseparated\twords",
+-	} {
+-		f.Add([]byte(seed))
+-	}
+-	f.Fuzz(func(t *testing.T, data []byte) {
+-		got := counting.Count(data)
+-
+-		// A line holds at least a byte, and a word a rune.
+-		if got.Lines < 0 || got.Lines > len(data) {
+-			t.Fatalf("Count(%q).Lines = %d, outside 0..%d", data, got.Lines, len(data))
+-		}
+-		if got.Words < 0 || got.Words > utf8.RuneCount(data) {
+-			t.Fatalf("Count(%q).Words = %d, more than the input's runes", data, got.Words)
+-		}
+-		// Lines are the LFs, and one more for a last line left unterminated.
+-		want := bytes.Count(data, []byte{'\n'})
+-		if len(data) > 0 && data[len(data)-1] != '\n' {
+-			want++
+-		}
+-		if got.Lines != want {
+-			t.Fatalf("Count(%q).Lines = %d, want %d", data, got.Lines, want)
+-		}
+-		// A final LF ends the last line and splits no word.
+-		if len(data) > 0 && data[len(data)-1] != '\n' {
+-			if ended := counting.Count(append(bytes.Clone(data), '\n')); ended != got {
+-				t.Fatalf("Count(%q) = %+v but with a final LF %+v", data, got, ended)
+-			}
+-		}
+-		// Whitespace between two inputs keeps their words apart, so the words add.
+-		other := []byte("x y\n")
+-		joined := counting.Count(append(append(bytes.Clone(data), ' '), other...))
+-		if joined.Words != got.Words+counting.Count(other).Words {
+-			t.Fatalf("Count(%q + space + %q).Words = %d, want %d", data, other, joined.Words, got.Words+counting.Count(other).Words)
+-		}
+-	})
+-}
+diff --git a/internal/engine/counting/domain/count_test.go b/internal/engine/counting/domain/count_test.go
+deleted file mode 100644
+index d5c1449..0000000
+--- a/internal/engine/counting/domain/count_test.go
++++ /dev/null
+@@ -1,102 +0,0 @@
+-package counting_test
+-
+-import (
+-	"errors"
+-	"strings"
+-	"testing"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/domain"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port/porttest"
+-	"pgregory.net/rapid"
+-)
+-
+-// TestCountCountsLogicalLinesAndUnicodeWhitespaceWords checks the count every other part of the
+-// example rests on.
+-//
+-//itoscc:smoke
+-func TestCountCountsLogicalLinesAndUnicodeWhitespaceWords(t *testing.T) {
+-	tests := []struct {
+-		name  string
+-		input string
+-		want  counting.Result
+-	}{
+-		{name: "empty", input: "", want: counting.Result{}},
+-		{name: "one-byte unterminated line", input: "x", want: counting.Result{Lines: 1, Words: 1}},
+-		{name: "one unterminated line", input: "one", want: counting.Result{Lines: 1, Words: 1}},
+-		{name: "terminated line", input: "one\n", want: counting.Result{Lines: 1, Words: 1}},
+-		{name: "empty lines", input: "\n\n", want: counting.Result{Lines: 2}},
+-		{name: "mixed line endings", input: "one\r\ntwo\nthree", want: counting.Result{Lines: 3, Words: 3}},
+-		{name: "unicode whitespace and punctuation", input: "a\u2003b,\tc!", want: counting.Result{Lines: 1, Words: 3}},
+-		{name: "invalid UTF-8 is not whitespace", input: string([]byte{'a', 0xff, 'b'}), want: counting.Result{Lines: 1, Words: 1}},
+-		{name: "long line", input: strings.Repeat("x", 128*1024), want: counting.Result{Lines: 1, Words: 1}},
+-	}
+-	for _, test := range tests {
+-		t.Run(test.name, func(t *testing.T) {
+-			if got := counting.Count([]byte(test.input)); got != test.want {
+-				t.Errorf("Count(%q) = %+v, want %+v", test.input, got, test.want)
+-			}
+-		})
+-	}
+-}
+-
+-func TestFileReadsThroughFilesAndReturnsContentsCount(t *testing.T) {
+-	files := porttest.Files{Data: map[string][]byte{"notes": []byte("one\r\ntwo words\n")}}
+-	got, err := counting.File(t.Context(), files, "notes")
+-	if err != nil || got != (counting.Result{Lines: 2, Words: 3}) {
+-		t.Fatalf("File() = %+v, %v; want 2 lines and 3 words", got, err)
+-	}
+-}
+-
+-func TestFileReturnsTypedMissingAndUnreadableFailures(t *testing.T) {
+-	for _, test := range []struct {
+-		name        string
+-		files       port.Files
+-		wantMissing bool
+-	}{
+-		{name: "missing", files: porttest.Files{}, wantMissing: true},
+-		{name: "unreadable", files: porttest.Files{Failures: map[string]port.ReadFailure{"notes": porttest.Unreadable("notes")}}, wantMissing: false},
+-	} {
+-		t.Run(test.name, func(t *testing.T) {
+-			got, err := counting.File(t.Context(), test.files, "notes")
+-			if err == nil {
+-				t.Fatal("File() returned no failure")
+-			}
+-			if got != (counting.Result{}) {
+-				t.Errorf("File() result on failure = %+v, want zero result", got)
+-			}
+-			var missing *port.Missing
+-			var unreadable *port.Unreadable
+-			if test.wantMissing && !errors.As(err, &missing) {
+-				t.Errorf("failure %T = %v, want typed Missing", err, err)
+-			}
+-			if test.wantMissing && missing != nil && missing.Error() != "missing file: notes" {
+-				t.Errorf("missing error = %q, want path-specific message", missing.Error())
+-			}
+-			if !test.wantMissing && !errors.As(err, &unreadable) {
+-				t.Errorf("failure %T = %v, want typed Unreadable", err, err)
+-			}
+-			if !test.wantMissing && unreadable != nil && unreadable.Error() != "unreadable file: notes" {
+-				t.Errorf("unreadable error = %q, want path-specific message", unreadable.Error())
+-			}
+-		})
+-	}
+-}
+-
+-func TestCountAddsAcrossNewlineTerminatedPieces(t *testing.T) {
+-	rapid.Check(t, func(t *rapid.T) {
+-		pieces := rapid.SliceOfN(rapid.StringMatching(`[a-z\p{Zs}\t]{0,30}`), 0, 12).Draw(t, "pieces")
+-		var joined string
+-		var want counting.Result
+-		for _, piece := range pieces {
+-			terminated := piece + "\n"
+-			part := counting.Count([]byte(terminated))
+-			want.Lines += part.Lines
+-			want.Words += part.Words
+-			joined += terminated
+-		}
+-		if got := counting.Count([]byte(joined)); got != want {
+-			t.Fatalf("Count(joined pieces) = %+v, sum of pieces = %+v", got, want)
+-		}
+-	})
+-}
+diff --git a/internal/engine/counting/port/files.go b/internal/engine/counting/port/files.go
+deleted file mode 100644
+index e6116b3..0000000
+--- a/internal/engine/counting/port/files.go
++++ /dev/null
+@@ -1,40 +0,0 @@
+-// Package port defines the files the counting domain can read.
+-package port
+-
+-import "context"
+-
+-// ReadFailure describes a file-read failure without exposing operating-system
+-// error types to the domain.
+-//
+-//sumtype:decl
+-type ReadFailure interface {
+-	error
+-	readFailure()
+-}
+-
+-// Missing is returned when the requested input does not exist.
+-type Missing struct{ Path string }
+-
+-func (*Missing) readFailure()    {}
+-func (e *Missing) Error() string { return "missing file: " + e.Path }
+-
+-// Unreadable is returned when the requested input exists but cannot be read.
+-type Unreadable struct{ Path string }
+-
+-func (*Unreadable) readFailure()    {}
+-func (e *Unreadable) Error() string { return "unreadable file: " + e.Path }
+-
+-// Cancelled is returned when the read's context was done before the read
+-// ended, as an interrupt makes it: the input was not read whole.
+-type Cancelled struct{ Path string }
+-
+-func (*Cancelled) readFailure()    {}
+-func (e *Cancelled) Error() string { return "cancelled read: " + e.Path }
+-
+-// Files reads the bytes at a path. Implementations return a typed ReadFailure
+-// for missing and unreadable inputs, and Cancelled for a read that waits and
+-// whose ctx is done first. ctx carries only the read's cancellation and
+-// deadline, never a value.
+-type Files interface {
+-	Read(ctx context.Context, path string) ([]byte, ReadFailure)
+-}
+diff --git a/internal/engine/counting/port/files_test.go b/internal/engine/counting/port/files_test.go
+deleted file mode 100644
+index 272db16..0000000
+--- a/internal/engine/counting/port/files_test.go
++++ /dev/null
+@@ -1,22 +0,0 @@
+-package port
+-
+-import "testing"
+-
+-// TestFailuresNameTheirPath checks that a failure of the Files port names the path it concerns,
+-// which every caller reports.
+-//
+-//itoscc:smoke
+-func TestFailuresNameTheirPath(t *testing.T) {
+-	tests := []struct {
+-		failure ReadFailure
+-		want    string
+-	}{
+-		{&Missing{Path: "in"}, "missing file: in"},
+-		{&Unreadable{Path: "in"}, "unreadable file: in"},
+-	}
+-	for _, test := range tests {
+-		if got := test.failure.Error(); got != test.want {
+-			t.Errorf("Error() = %q, want %q", got, test.want)
+-		}
+-	}
+-}
+diff --git a/internal/engine/counting/port/porttest/files.go b/internal/engine/counting/port/porttest/files.go
+deleted file mode 100644
+index 49bb913..0000000
+--- a/internal/engine/counting/port/porttest/files.go
++++ /dev/null
+@@ -1,33 +0,0 @@
+-// Package porttest provides in-memory fakes for counting-domain tests.
+-package porttest
+-
+-import (
+-	"context"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-)
+-
+-// Files holds test inputs and configured read failures in memory.
+-type Files struct {
+-	Data     map[string][]byte
+-	Failures map[string]port.ReadFailure
+-}
+-
+-var _ port.Files = Files{}
+-
+-// Read returns a copy of the configured file, or its configured failure. It
+-// does not act on ctx, since nothing here waits: a test that wants a
+-// cancelled read configures port.Cancelled as the path's failure.
+-func (f Files) Read(ctx context.Context, path string) ([]byte, port.ReadFailure) {
+-	if failure, ok := f.Failures[path]; ok {
+-		return nil, failure
+-	}
+-	data, ok := f.Data[path]
+-	if !ok {
+-		return nil, &port.Missing{Path: path}
+-	}
+-	return append([]byte(nil), data...), nil
+-}
+-
+-// Unreadable returns a configured unreadable-file failure.
+-func Unreadable(path string) port.ReadFailure { return &port.Unreadable{Path: path} }
+diff --git a/internal/engine/counting/port/porttest/files_contract.go b/internal/engine/counting/port/porttest/files_contract.go
+deleted file mode 100644
+index f181511..0000000
+--- a/internal/engine/counting/port/porttest/files_contract.go
++++ /dev/null
+@@ -1,100 +0,0 @@
+-package porttest
+-
+-import (
+-	"bytes"
+-	"context"
+-	"errors"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-)
+-
+-// Reporter is the small test API the contract suites need, so a *testing.T
+-// satisfies it and the suites import no testing package.
+-type Reporter interface {
+-	Helper()
+-	Errorf(string, ...any)
+-}
+-
+-// FilesCase is what an implementation hands FilesContract: the Files under
+-// test and three paths it answers for. Present holds Content; Absent does not
+-// exist; Unreadable exists and cannot be read as a file.
+-type FilesCase struct {
+-	Files      port.Files
+-	Present    string
+-	Content    []byte
+-	Absent     string
+-	Unreadable string
+-}
+-
+-// FilesContract holds every port.Files to the same behavior: the bytes read,
+-// each typed failure and what a done context does. The in-memory fake and the
+-// disk adapter both run it unchanged, which is why the fake may stand in for
+-// the adapter. open returns a fresh case for each call.
+-func FilesContract(t Reporter, open func() FilesCase) {
+-	t.Helper()
+-	checkBytesRead(t, open())
+-	checkReadsAreIndependent(t, open())
+-	checkMissing(t, open())
+-	checkUnreadable(t, open())
+-	checkDoneContext(t, open())
+-}
+-
+-func checkBytesRead(t Reporter, c FilesCase) {
+-	t.Helper()
+-	got, failure := c.Files.Read(context.Background(), c.Present)
+-	if failure != nil || !bytes.Equal(got, c.Content) {
+-		t.Errorf("Read(present) = %q, %v, want %q and no failure", got, failure, c.Content)
+-	}
+-}
+-
+-func checkReadsAreIndependent(t Reporter, c FilesCase) {
+-	t.Helper()
+-	first, failure := c.Files.Read(context.Background(), c.Present)
+-	if failure != nil || len(first) == 0 {
+-		t.Errorf("Read(present) = %q, %v, want content and no failure", first, failure)
+-		return
+-	}
+-	first[0] ^= 0xff
+-	second, failure := c.Files.Read(context.Background(), c.Present)
+-	if failure != nil || !bytes.Equal(second, c.Content) {
+-		t.Errorf("Read(present) after the caller changed an earlier result = %q, %v, want %q", second, failure, c.Content)
+-	}
+-}
+-
+-func checkMissing(t Reporter, c FilesCase) {
+-	t.Helper()
+-	got, failure := c.Files.Read(context.Background(), c.Absent)
+-	var missing *port.Missing
+-	if got != nil || !errors.As(failure, &missing) || missing.Path != c.Absent {
+-		t.Errorf("Read(absent) = %q, %T %v, want no bytes and Missing for %q", got, failure, failure, c.Absent)
+-	}
+-}
+-
+-func checkUnreadable(t Reporter, c FilesCase) {
+-	t.Helper()
+-	got, failure := c.Files.Read(context.Background(), c.Unreadable)
+-	var unreadable *port.Unreadable
+-	if got != nil || !errors.As(failure, &unreadable) || unreadable.Path != c.Unreadable {
+-		t.Errorf("Read(unreadable) = %q, %T %v, want no bytes and Unreadable for %q", got, failure, failure, c.Unreadable)
+-	}
+-}
+-
+-// checkDoneContext holds what every implementation owes a done context: a read
+-// that ends is whole or failed, never bytes with a failure, and a failure is
+-// typed. Whether a read that cannot wait acts on the context is the
+-// implementation's own; none here may return a partial result.
+-func checkDoneContext(t Reporter, c FilesCase) {
+-	t.Helper()
+-	ctx, cancel := context.WithCancel(context.Background())
+-	cancel()
+-	got, failure := c.Files.Read(ctx, c.Present)
+-	switch {
+-	case failure == nil && !bytes.Equal(got, c.Content):
+-		t.Errorf("Read(present) on a done context = %q, want %q or a failure", got, c.Content)
+-	case failure != nil && got != nil:
+-		t.Errorf("Read(present) on a done context = %q with failure %v, want one or the other", got, failure)
+-	}
+-	if _, failure := c.Files.Read(ctx, c.Absent); failure == nil {
+-		t.Errorf("Read(absent) on a done context succeeded, want a failure")
+-	}
+-}
+diff --git a/internal/engine/counting/port/porttest/files_contract_test.go b/internal/engine/counting/port/porttest/files_contract_test.go
+deleted file mode 100644
+index 3b53b86..0000000
+--- a/internal/engine/counting/port/porttest/files_contract_test.go
++++ /dev/null
+@@ -1,189 +0,0 @@
+-package porttest
+-
+-import (
+-	"context"
+-	"fmt"
+-	"strings"
+-	"testing"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-)
+-
+-// recorder is the Reporter the suite is run against here, so a suite that
+-// finds nothing wrong, and one that finds what a broken Files does wrong,
+-// are both seen.
+-type recorder struct{ errors []string }
+-
+-func (*recorder) Helper() {}
+-
+-func (r *recorder) Errorf(format string, args ...any) {
+-	r.errors = append(r.errors, fmt.Sprintf(format, args...))
+-}
+-
+-// reads is a Files made of a function, so a test breaks one path of an
+-// otherwise good Files.
+-type reads func(ctx context.Context, path string) ([]byte, port.ReadFailure)
+-
+-func (f reads) Read(ctx context.Context, path string) ([]byte, port.ReadFailure) { return f(ctx, path) }
+-
+-var content = []byte("one two\nthree\n")
+-
+-// good is the fake the suite is held to pass.
+-func good() Files {
+-	return Files{
+-		Data:     map[string][]byte{"present": content},
+-		Failures: map[string]port.ReadFailure{"unreadable": Unreadable("unreadable")},
+-	}
+-}
+-
+-// open is a case over files, its paths the ones good answers for.
+-func open(files port.Files) func() FilesCase {
+-	return func() FilesCase {
+-		return FilesCase{Files: files, Present: "present", Content: content, Absent: "absent", Unreadable: "unreadable"}
+-	}
+-}
+-
+-// breaking is good with one path's answer replaced, and with a done context's
+-// when onlyDone is set, so each check is shown failing alone.
+-func breaking(path string, onlyDone bool, answer func(data []byte) ([]byte, port.ReadFailure)) port.Files {
+-	return reads(func(ctx context.Context, p string) ([]byte, port.ReadFailure) {
+-		data, failure := good().Read(ctx, p)
+-		if p == path && (!onlyDone || ctx.Err() != nil) {
+-			return answer(data)
+-		}
+-		return data, failure
+-	})
+-}
+-
+-func TestFilesContractPassesAGoodFiles(t *testing.T) {
+-	r := &recorder{}
+-	FilesContract(r, open(good()))
+-	if len(r.errors) != 0 {
+-		t.Errorf("a good Files was reported wrong: %q", r.errors)
+-	}
+-}
+-
+-func TestFilesContractReportsEachWayAFilesIsWrong(t *testing.T) {
+-	shared := append([]byte(nil), content...)
+-	for _, test := range []struct {
+-		name  string
+-		files port.Files
+-		want  string // what the first report starts with
+-	}{
+-		{"bytes of another file", breaking("present", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return []byte("other"), nil
+-		}), "Read(present)"},
+-		{"a failure for a present file", breaking("present", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return nil, &port.Unreadable{Path: "present"}
+-		}), "Read(present)"},
+-		{"nothing read from a present file", breaking("present", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return []byte{}, nil
+-		}), "Read(present)"},
+-		{"bytes the caller's change reaches", reads(func(_ context.Context, p string) ([]byte, port.ReadFailure) {
+-			if p == "present" {
+-				return shared, nil
+-			}
+-			return good().Read(context.Background(), p)
+-		}), "Read(present) after"},
+-		{"a missing file read without a failure", breaking("absent", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return nil, nil
+-		}), "Read(absent)"},
+-		{"a missing file called unreadable", breaking("absent", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return nil, &port.Unreadable{Path: "absent"}
+-		}), "Read(absent)"},
+-		{"a missing file named by another path", breaking("absent", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return nil, &port.Missing{Path: "elsewhere"}
+-		}), "Read(absent)"},
+-		{"bytes with a missing file's failure", breaking("absent", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return []byte("x"), &port.Missing{Path: "absent"}
+-		}), "Read(absent)"},
+-		{"an unreadable file read without a failure", breaking("unreadable", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return nil, nil
+-		}), "Read(unreadable)"},
+-		{"an unreadable file called missing", breaking("unreadable", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return nil, &port.Missing{Path: "unreadable"}
+-		}), "Read(unreadable)"},
+-		{"an unreadable file named by another path", breaking("unreadable", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return nil, &port.Unreadable{Path: "elsewhere"}
+-		}), "Read(unreadable)"},
+-		{"bytes with an unreadable file's failure", breaking("unreadable", false, func([]byte) ([]byte, port.ReadFailure) {
+-			return []byte("x"), &port.Unreadable{Path: "unreadable"}
+-		}), "Read(unreadable)"},
+-		{"partial bytes on a done context", breaking("present", true, func([]byte) ([]byte, port.ReadFailure) {
+-			return []byte("one"), nil
+-		}), "Read(present) on a done context"},
+-		{"bytes with a failure on a done context", breaking("present", true, func(data []byte) ([]byte, port.ReadFailure) {
+-			return data, &port.Unreadable{Path: "present"}
+-		}), "Read(present) on a done context"},
+-		{"a missing file read on a done context", breaking("absent", true, func([]byte) ([]byte, port.ReadFailure) {
+-			return nil, nil
+-		}), "Read(absent) on a done context"},
+-	} {
+-		t.Run(test.name, func(t *testing.T) {
+-			r := &recorder{}
+-			FilesContract(r, open(test.files))
+-			if len(r.errors) == 0 || !strings.HasPrefix(r.errors[0], test.want) {
+-				t.Errorf("reports = %q, want the first to start with %q", r.errors, test.want)
+-			}
+-		})
+-	}
+-}
+-
+-// A Files that fails a done context with a failure, as one that waits does,
+-// and reads whole otherwise, is held to nothing more.
+-func TestFilesContractAcceptsAFailureOnADoneContext(t *testing.T) {
+-	r := &recorder{}
+-	FilesContract(r, open(breaking("present", true, func([]byte) ([]byte, port.ReadFailure) {
+-		return nil, &port.Unreadable{Path: "present"}
+-	})))
+-	if len(r.errors) != 0 {
+-		t.Errorf("a failure on a done context was reported wrong: %q", r.errors)
+-	}
+-}
+-
+-// A one-byte file is the shortest one the suite can change in place, so the
+-// suite must change the byte at the start, never one past it.
+-func TestFilesContractHoldsAOneByteFile(t *testing.T) {
+-	r := &recorder{}
+-	FilesContract(r, func() FilesCase {
+-		return FilesCase{
+-			Files: Files{
+-				Data:     map[string][]byte{"present": []byte("x")},
+-				Failures: map[string]port.ReadFailure{"unreadable": Unreadable("unreadable")},
+-			},
+-			Present: "present", Content: []byte("x"), Absent: "absent", Unreadable: "unreadable",
+-		}
+-	})
+-	if len(r.errors) != 0 {
+-		t.Errorf("a one-byte file was reported wrong: %q", r.errors)
+-	}
+-}
+-
+-// The first read of a present file is held on both counts alone: the right
+-// bytes with a failure, and other bytes with no failure, each fail it even
+-// though later checks may report the same Files too.
+-func TestFilesContractHoldsTheFirstReadOnEachCountAlone(t *testing.T) {
+-	want := fmt.Sprintf("want %q and no failure", content)
+-	for _, test := range []struct {
+-		name   string
+-		answer func(data []byte) ([]byte, port.ReadFailure)
+-	}{
+-		{"the right bytes with a failure", func(data []byte) ([]byte, port.ReadFailure) {
+-			return data, &port.Unreadable{Path: "present"}
+-		}},
+-		{"other bytes with no failure", func([]byte) ([]byte, port.ReadFailure) {
+-			return []byte("other"), nil
+-		}},
+-	} {
+-		t.Run(test.name, func(t *testing.T) {
+-			r := &recorder{}
+-			FilesContract(r, open(breaking("present", false, test.answer)))
+-			for _, report := range r.errors {
+-				if strings.HasPrefix(report, "Read(present) = ") && strings.HasSuffix(report, want) {
+-					return
+-				}
+-			}
+-			t.Errorf("reports = %q, want one that holds the first read to %q", r.errors, want)
+-		})
+-	}
+-}
+diff --git a/internal/engine/counting/port/porttest/files_test.go b/internal/engine/counting/port/porttest/files_test.go
+deleted file mode 100644
+index e3de910..0000000
+--- a/internal/engine/counting/port/porttest/files_test.go
++++ /dev/null
+@@ -1,68 +0,0 @@
+-package porttest
+-
+-import (
+-	"errors"
+-	"testing"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-)
+-
+-func TestReadReturnsAnIndependentCopy(t *testing.T) {
+-	data := []byte("notes")
+-	files := Files{Data: map[string][]byte{"input": data}}
+-	got, failure := files.Read(t.Context(), "input")
+-	if failure != nil {
+-		t.Fatal(failure)
+-	}
+-	got[0] = 'N'
+-	if string(files.Data["input"]) != "notes" || string(data) != "notes" {
+-		t.Errorf("Read() exposed mutable fake state: map=%q source=%q", files.Data["input"], data)
+-	}
+-}
+-
+-func TestReadReturnsAConfiguredFailure(t *testing.T) {
+-	want := Unreadable("input")
+-	files := Files{
+-		Data:     map[string][]byte{"input": []byte("notes")},
+-		Failures: map[string]port.ReadFailure{"input": want},
+-	}
+-	got, failure := files.Read(t.Context(), "input")
+-	if failure != want || got != nil {
+-		t.Errorf("Read() = %q, %v, want nil and the configured failure", got, failure)
+-	}
+-}
+-
+-func TestReadReportsAMissingPathAsMissing(t *testing.T) {
+-	_, failure := Files{}.Read(t.Context(), "absent")
+-	var missing *port.Missing
+-	if !errors.As(failure, &missing) || missing.Path != "absent" {
+-		t.Errorf("Read() failure = %T %v, want Missing for absent", failure, failure)
+-	}
+-}
+-
+-func TestUnreadableNamesThePath(t *testing.T) {
+-	var unreadable *port.Unreadable
+-	if failure := Unreadable("input"); !errors.As(failure, &unreadable) || unreadable.Path != "input" {
+-		t.Errorf("Unreadable() = %T %v, want Unreadable for input", failure, failure)
+-	}
+-}
+-
+-// TestFakeFilesHoldTheFilesContract checks that the fake the domain's tests read through behaves as
+-// the port's contract says.
+-//
+-//itoscc:smoke
+-func TestFakeFilesHoldTheFilesContract(t *testing.T) {
+-	FilesContract(t, func() FilesCase {
+-		content := []byte("one two\nthree\n")
+-		return FilesCase{
+-			Files: Files{
+-				Data:     map[string][]byte{"present": content},
+-				Failures: map[string]port.ReadFailure{"unreadable": Unreadable("unreadable")},
+-			},
+-			Present:    "present",
+-			Content:    content,
+-			Absent:     "absent",
+-			Unreadable: "unreadable",
+-		}
+-	})
+-}
+diff --git a/internal/slices/count/command/classify.go b/internal/slices/count/command/classify.go
+deleted file mode 100644
+index d46460b..0000000
+--- a/internal/slices/count/command/classify.go
++++ /dev/null
+@@ -1,39 +0,0 @@
+-package command
+-
+-import (
+-	"errors"
+-	"fmt"
+-
+-	"github.com/itos-corp/go-template-itos/internal/cli"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-)
+-
+-// Classify is the count slice's classifier: it maps the counting port's
+-// sealed read failures to problems, each with its code, rule and fix, and
+-// says whether err was one of them. Any other error is not this slice's, so
+-// the UI tries the next classifier and, with none left, reports it as the
+-// bug it is.
+-//
+-// Each kind below is one the count command's scenarios read: a missing file
+-// and an unreadable one, a directory among the latter, both the
+-// environment's, and a read an interrupt cancelled, exit 130 (decision 8).
+-// A kind of the set that no case names is the 100 of a bug.
+-func Classify(err error) ([]*cli.Problem, bool) {
+-	var failure port.ReadFailure
+-	if !errors.As(err, &failure) {
+-		return nil, false
+-	}
+-	switch e := failure.(type) {
+-	case *port.Missing:
+-		return []*cli.Problem{cli.NewProblem(cli.CodeEnvironment, "count.input-missing",
+-			fmt.Sprintf("the file %s is not there", e.Path),
+-			"Check the path, or give - to count standard input.").With("file", e.Path)}, true
+-	case *port.Unreadable:
+-		return []*cli.Problem{cli.NewProblem(cli.CodeEnvironment, "count.input-unreadable",
+-			fmt.Sprintf("the file %s cannot be read as text", e.Path),
+-			"Give a file this program can read, not a folder.").With("file", e.Path)}, true
+-	case *port.Cancelled:
+-		return []*cli.Problem{cli.Interrupted()}, true
+-	}
+-	return []*cli.Problem{cli.Internal(failure)}, true
+-}
+diff --git a/internal/slices/count/command/classify_test.go b/internal/slices/count/command/classify_test.go
+deleted file mode 100644
+index 3b0d900..0000000
+--- a/internal/slices/count/command/classify_test.go
++++ /dev/null
+@@ -1,59 +0,0 @@
+-package command
+-
+-import (
+-	"errors"
+-	"fmt"
+-	"testing"
+-
+-	"github.com/itos-corp/go-template-itos/internal/cli"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-)
+-
+-// Every kind the counting port's sealed set has is read by a scenario by its
+-// exit code and its --json rule. Both are the contract a script relies on,
+-// and they are checked here whole, with the subject a script reads beside
+-// them: a kind whose code or rule changed would break every script that
+-// reads it, and no other check here would say so.
+-func TestEachReadFailureKindHasItsCodeRuleSentenceFixAndSubject(t *testing.T) {
+-	for _, c := range []struct {
+-		failure port.ReadFailure
+-		code    int
+-		rule    string
+-		message string
+-		fix     string
+-		subject any
+-	}{
+-		{&port.Missing{Path: "absent.txt"}, cli.CodeEnvironment, "count.input-missing",
+-			"the file absent.txt is not there", "Check the path, or give - to count standard input.", "absent.txt"},
+-		{&port.Unreadable{Path: "adirectory"}, cli.CodeEnvironment, "count.input-unreadable",
+-			"the file adirectory cannot be read as text", "Give a file this program can read, not a folder.", "adirectory"},
+-		{&port.Cancelled{Path: "-"}, cli.CodeInterrupted, "interrupted",
+-			"interrupted before it finished", "Run it again and let it finish.", nil},
+-	} {
+-		problems, ok := Classify(fmt.Errorf("wrapped: %w", c.failure))
+-		if !ok || len(problems) != 1 {
+-			t.Fatalf("%T: claimed %v, problems %v", c.failure, ok, problems)
+-		}
+-		p := problems[0]
+-		if p.Code != c.code || p.Rule != c.rule || p.Message != c.message || p.Fix != c.fix || p.Subject("file") != c.subject {
+-			t.Errorf("%T: %+v with file %v", c.failure, p, p.Subject("file"))
+-		}
+-	}
+-}
+-
+-// A kind of the set no case names is a bug, the 100 of an unclassified one,
+-// and an error of none of the set is not this slice's to claim.
+-func TestAKindNoCaseNamesIsInternalAndAForeignErrorIsNotClaimed(t *testing.T) {
+-	problems, ok := Classify(unnamed{})
+-	if !ok || len(problems) != 1 || problems[0].Code != cli.CodeInternal || problems[0].Rule != "internal" {
+-		t.Errorf("an unnamed kind: %v, %v", problems, ok)
+-	}
+-	if problems, ok := Classify(errors.New("no space")); ok || problems != nil {
+-		t.Errorf("a foreign error: %v, %v", problems, ok)
+-	}
+-}
+-
+-// unnamed is a failure of the port's set that Classify names no case for.
+-type unnamed struct{ port.ReadFailure }
+-
+-func (unnamed) Error() string { return "unnamed" }
+diff --git a/internal/slices/count/command/count.go b/internal/slices/count/command/count.go
+deleted file mode 100644
+index 4029de6..0000000
+--- a/internal/slices/count/command/count.go
++++ /dev/null
+@@ -1,98 +0,0 @@
+-// Package command is the count command, in the count slice: its kong struct
+-// and Run are the UI, and its Query and Handler the application.
+-//
+-// Run checks the command line's file argument into an Input, the one place
+-// it is checked (decision on checked values, docs/go.md), assembles the Query
+-// from it and hands it to Handle with the context cmd made; Handle
+-// only wires the Query to the domain through the Files port it was given,
+-// and Run writes what came back. The slice counts nothing, reads no file and
+-// knows no exit code: a failure is the domain's, and Classify, beside it,
+-// gives it its problem.
+-package command
+-
+-import (
+-	"context"
+-	"fmt"
+-
+-	"github.com/itos-corp/go-template-itos/internal/cli"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/domain"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-)
+-
+-// CLI is the count command's command line: the file it counts, and whether
+-// it prints the counts or the one object a script reads.
+-type CLI struct {
+-	File string `arg:"" help:"The file to count, or - for standard input."`
+-	JSON bool   `name:"json" negatable:"" env:"GO_TEMPLATE_ITOS_JSON" help:"Print one JSON object instead of the counts."`
+-}
+-
+-// Help is count's own help: the shape of its --json object and every exit
+-// code it can return, so the two agree without a reader holding the source.
+-// The wording is what the help must hold, because a scenario checks it and a
+-// script reads it.
+-//
+-// The block is indented, so it is preformatted and holds its lines whole at
+-// any terminal width; only the sentence above it is re-wrapped.
+-func (CLI) Help() string {
+-	return "\nThe counts are for a person to read; a script reads --json and the exit code.\n\n" +
+-		"    --json prints one object: schema 1, ok true, file the argument, lines and words.\n" +
+-		"    Exit codes:\n" +
+-		"      0  success\n" +
+-		"      80  the command line is wrong\n" +
+-		"      82  the input is missing or cannot be read\n" +
+-		"      100  an error nothing classified, a bug\n" +
+-		"      130  interrupted\n"
+-}
+-
+-// counts is the one object --json prints on success, the contract a script
+-// reads: the argument as given, - for standard input, and what the domain
+-// counted of it.
+-type counts struct {
+-	Schema int    `json:"schema"`
+-	OK     bool   `json:"ok"`
+-	File   string `json:"file"`
+-	Lines  int    `json:"lines"`
+-	Words  int    `json:"words"`
+-}
+-
+-// Query is what the count command asks of the domain: the file to count,
+-// its argument as it was checked, - for standard input.
+-type Query struct {
+-	Input Input
+-}
+-
+-// Handler is the count command's application: the Files port the domain
+-// reads through, given by cmd, which chooses the adapters behind it. No
+-// value of a command line is read here.
+-type Handler struct {
+-	Files port.Files
+-}
+-
+-// Handle counts the file q names through the domain and the Files port,
+-// passing ctx on to them. It only wires: the counting is the domain's.
+-func (h Handler) Handle(ctx context.Context, q Query) (counting.Result, error) {
+-	return counting.File(ctx, h.Files, q.Input.Path())
+-}
+-
+-// Run counts the file the command names, through h and with the context
+-// cmd made, or reports the failure it met, and returns the exit code the UI
+-// gives it.
+-func (c CLI) Run(ctx context.Context, ui *cli.UI, h Handler) int {
+-	input, refusal := NewInput(c.File)
+-	if refusal != nil {
+-		return ui.Fail(refusal, c.JSON)
+-	}
+-	result, failure := h.Handle(ctx, Query{Input: input})
+-	if failure != nil {
+-		return ui.Fail(failure, c.JSON)
+-	}
+-	if c.JSON {
+-		ui.JSON(counts{Schema: 1, OK: true, File: input.Path(), Lines: result.Lines, Words: result.Words})
+-		return 0
+-	}
+-	// The counts, and the path as given, never what was read: an input
+-	// holding a secret must not reach the output.
+-	_, _ = fmt.Fprintf(ui.Stdout, "%s: lines %d, words %d\n", input.Path(), result.Lines, result.Words)
+-	ui.Line("for scripts, use --json")
+-	return 0
+-}
+diff --git a/internal/slices/count/command/count_test.go b/internal/slices/count/command/count_test.go
+deleted file mode 100644
+index ffc0096..0000000
+--- a/internal/slices/count/command/count_test.go
++++ /dev/null
+@@ -1,151 +0,0 @@
+-// The tests are in the slice's own package: a slice imports no other slice,
+-// and depguard cannot tell a slice's own import from another's.
+-package command
+-
+-import (
+-	"strings"
+-	"testing"
+-
+-	"github.com/itos-corp/go-template-itos/internal/cli"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port/porttest"
+-)
+-
+-// A run's ends, so a test reads what the person or the script would.
+-type ends struct {
+-	stdout, stderr strings.Builder
+-}
+-
+-// uiOf is a UI writing to ends.
+-func uiOf(e *ends) *cli.UI {
+-	return &cli.UI{In: strings.NewReader(""), Stdout: &e.stdout, Stderr: &e.stderr, Classifiers: []cli.Classifier{Classify}}
+-}
+-
+-// count runs the command over the fake's files named in data. Standard input
+-// is the fake's - key: the command hands the argument to the port as given,
+-// and turning - into a reader is the stdin adapter's, held by its own tests
+-// and the scenarios.
+-func count(t *testing.T, e *ends, file string, data map[string][]byte, asJSON bool) int {
+-	t.Helper()
+-	return CLI{File: file, JSON: asJSON}.Run(t.Context(), uiOf(e), Handler{Files: porttest.Files{Data: data}})
+-}
+-
+-// A person reads the counts and the path as given on stdout, and is told to
+-// use --json on stderr: the two are the plain output's whole contract here.
+-func TestPlainOutputIsTheCountsAndTheHint(t *testing.T) {
+-	var e ends
+-	if code := count(t, &e, "notes.txt", map[string][]byte{"notes.txt": []byte("one two three\nfour five")}, false); code != 0 {
+-		t.Fatalf("Run exit = %d, want 0", code)
+-	}
+-	if got, want := e.stdout.String(), "notes.txt: lines 2, words 5\n"; got != want {
+-		t.Errorf("standard output = %q, want %q", got, want)
+-	}
+-	if got, want := e.stderr.String(), "go-template-itos: for scripts, use --json\n"; got != want {
+-		t.Errorf("error output = %q, want %q", got, want)
+-	}
+-}
+-
+-// The counts are never the input's own text: a file holding a secret must
+-// not reach the output.
+-func TestPlainOutputNeverPrintsWhatItRead(t *testing.T) {
+-	var e ends
+-	if code := count(t, &e, "secret.txt", map[string][]byte{"secret.txt": []byte("hunter2")}, false); code != 0 {
+-		t.Fatalf("Run exit = %d, want 0", code)
+-	}
+-	if strings.Contains(e.stdout.String(), "hunter2") {
+-		t.Errorf("standard output prints the input: %q", e.stdout.String())
+-	}
+-}
+-
+-// One object on stdout, one line, and nothing on stderr: --json prints the
+-// hint nowhere, so a script's output is only what it reads.
+-func TestJSONOutputIsOneObjectAndNoHint(t *testing.T) {
+-	var e ends
+-	if code := count(t, &e, "notes.txt", map[string][]byte{"notes.txt": []byte("one two three\nfour five")}, true); code != 0 {
+-		t.Fatalf("Run exit = %d, want 0", code)
+-	}
+-	want := `{"schema":1,"ok":true,"file":"notes.txt","lines":2,"words":5}` + "\n"
+-	if got := e.stdout.String(); got != want {
+-		t.Errorf("standard output = %q, want %q", got, want)
+-	}
+-	if e.stderr.Len() != 0 {
+-		t.Errorf("error output = %q, want none", e.stderr.String())
+-	}
+-}
+-
+-// Standard input is named - in the object too, so a script needs no second
+-// rule to tell where the counts came from.
+-func TestJSONOutputNamesStandardInputAsTheArgument(t *testing.T) {
+-	var e ends
+-	if code := count(t, &e, "-", map[string][]byte{"-": []byte("one two three")}, true); code != 0 {
+-		t.Fatalf("Run exit = %d, want 0", code)
+-	}
+-	want := `{"schema":1,"ok":true,"file":"-","lines":1,"words":3}` + "\n"
+-	if got := e.stdout.String(); got != want {
+-		t.Errorf("standard output = %q, want %q", got, want)
+-	}
+-}
+-
+-// A failure is the domain's, given its code by the UI: a missing file is
+-// the environment's, exit 82, and the object says so with the rule and what
+-// to do about it.
+-func TestAMissingFileIsTheEnvironments(t *testing.T) {
+-	var e ends
+-	if code := count(t, &e, "absent.txt", nil, true); code != 82 {
+-		t.Fatalf("Run exit = %d, want 82", code)
+-	}
+-	want := `{"schema":1,"ok":false,"problems":[{"exit":82,` +
+-		`"file":"absent.txt",` +
+-		`"fix":"Check the path, or give - to count standard input.",` +
+-		`"message":"the file absent.txt is not there","rule":"count.input-missing"}]}` + "\n"
+-	if got := e.stdout.String(); got != want {
+-		t.Errorf("standard output = %q, want %q", got, want)
+-	}
+-	if e.stderr.Len() != 0 {
+-		t.Errorf("error output = %q, want none under --json", e.stderr.String())
+-	}
+-}
+-
+-// Without --json a failure is a line for a person, and the code is still the
+-// failure's.
+-func TestAFailureWithoutJSONIsALineForAPerson(t *testing.T) {
+-	var e ends
+-	if code := count(t, &e, "absent.txt", nil, false); code != 82 {
+-		t.Fatalf("Run exit = %d, want 82", code)
+-	}
+-	if e.stdout.Len() != 0 {
+-		t.Errorf("standard output = %q, want none", e.stdout.String())
+-	}
+-	if got, want := e.stderr.String(), "go-template-itos: the file absent.txt is not there. Check the path, or give - to count standard input.\n"; got != want {
+-		t.Errorf("error output = %q, want %q", got, want)
+-	}
+-}
+-
+-// An unreadable input, a directory among them, is the environment's too, and
+-// names its own rule rather than the missing one's.
+-func TestAnUnreadableInputIsTheEnvironments(t *testing.T) {
+-	var e ends
+-	files := porttest.Files{Failures: map[string]port.ReadFailure{"adir": porttest.Unreadable("adir")}}
+-	if code := (CLI{File: "adir", JSON: true}).Run(t.Context(), uiOf(&e), Handler{Files: files}); code != 82 {
+-		t.Fatalf("Run exit = %d, want 82", code)
+-	}
+-	if !strings.Contains(e.stdout.String(), `"rule":"count.input-unreadable"`) {
+-		t.Errorf("standard output = %q, want the unreadable rule", e.stdout.String())
+-	}
+-}
+-
+-// An argument that names no file is refused where it enters, before any read:
+-// a usage failure, exit 80, its object naming the argument, and nothing on
+-// stderr under --json.
+-func TestAnEmptyArgumentIsRefusedBeforeAnyRead(t *testing.T) {
+-	var e ends
+-	if code := count(t, &e, "", map[string][]byte{"": []byte("one")}, true); code != 80 {
+-		t.Fatalf("Run exit = %d, want 80", code)
+-	}
+-	if !strings.Contains(e.stdout.String(), `"rule":"count.input-invalid"`) || !strings.Contains(e.stdout.String(), `"file":""`) {
+-		t.Errorf("standard output = %q, want the invalid-input problem naming the argument", e.stdout.String())
+-	}
+-	if e.stderr.Len() != 0 {
+-		t.Errorf("error output = %q, want none under --json", e.stderr.String())
+-	}
+-}
+diff --git a/internal/slices/count/command/input.go b/internal/slices/count/command/input.go
+deleted file mode 100644
+index 7d91044..0000000
+--- a/internal/slices/count/command/input.go
++++ /dev/null
+@@ -1,41 +0,0 @@
+-package command
+-
+-import (
+-	"fmt"
+-	"strings"
+-
+-	"github.com/itos-corp/go-template-itos/internal/cli"
+-)
+-
+-// Input is the file argument, checked where it enters: the one thing the
+-// command line says to count, a path or - for standard input. Its field is
+-// unexported and NewInput the one constructor that checks it, so holding an
+-// Input proves the argument was checked; the Query, the Handler and the port
+-// beneath them trust it and check it no more. The zero Input was never
+-// checked, and nothing here makes one.
+-type Input struct{ path string }
+-
+-// NewInput checks arg, the file argument as the command line gave it, and
+-// refuses what names no file: an empty one, and one holding a NUL byte, which
+-// no system takes in a path. A refusal is the problem count.input-invalid,
+-// exit 80, naming the argument as given; nothing is repaired, so an empty
+-// argument never becomes standard input nor the working folder.
+-func NewInput(arg string) (Input, error) {
+-	switch {
+-	case arg == "":
+-		return Input{}, invalid(arg, "the file argument is empty")
+-	case strings.ContainsRune(arg, 0):
+-		return Input{}, invalid(arg, fmt.Sprintf("the file argument %q holds a NUL byte", arg))
+-	}
+-	return Input{path: arg}, nil
+-}
+-
+-// invalid is the problem of arg, an argument that names no file.
+-func invalid(arg, message string) error {
+-	return cli.NewProblem(cli.CodeUsage, "count.input-invalid", message,
+-		"Give the path of a file to count, or - for standard input.").With("file", arg)
+-}
+-
+-// Path is the argument as it was given, which the Files port reads and the
+-// output names.
+-func (i Input) Path() string { return i.path }
+diff --git a/internal/slices/count/command/input_fuzz_test.go b/internal/slices/count/command/input_fuzz_test.go
+deleted file mode 100644
+index 2c6bf8a..0000000
+--- a/internal/slices/count/command/input_fuzz_test.go
++++ /dev/null
+@@ -1,43 +0,0 @@
+-package command
+-
+-import (
+-	"errors"
+-	"strings"
+-	"testing"
+-
+-	"github.com/itos-corp/go-template-itos/internal/cli"
+-)
+-
+-// FuzzNewInput holds the checked input to what no argument may break, whatever the command line
+-// hands it: an argument naming a file comes back as given and one naming none is refused, as the
+-// problem a script reads, naming the argument, with no value left to trust. Go runs the seeds with
+-// every go test; the nightly (tools/bin/nightly-fuzz) is where the fuzzer explores. A failing
+-// input it writes under testdata/fuzz is kept by committing that file, which every later run
+-// replays.
+-func FuzzNewInput(f *testing.F) {
+-	for _, seed := range []string{
+-		"", "-", "notes.txt", "-draft.txt", " spaced name ", "dir/a b.txt", "../up",
+-		"a\x00b", "\x00", "a\xffb", "é\u2003x", "--", "C:\\notes.txt",
+-	} {
+-		f.Add(seed)
+-	}
+-	f.Fuzz(func(t *testing.T, arg string) {
+-		input, err := NewInput(arg)
+-		if arg != "" && !strings.ContainsRune(arg, 0) {
+-			if err != nil || input.Path() != arg {
+-				t.Fatalf("NewInput(%q) = %q, %v; want the argument as given", arg, input.Path(), err)
+-			}
+-			return
+-		}
+-		var problem *cli.Problem
+-		if !errors.As(err, &problem) {
+-			t.Fatalf("NewInput(%q) error = %v, want a problem", arg, err)
+-		}
+-		if problem.Code != cli.CodeUsage || problem.Rule != "count.input-invalid" || problem.Subject("file") != arg || problem.Fix == "" {
+-			t.Fatalf("NewInput(%q) = %+v, want a usage problem count.input-invalid naming the argument", arg, problem)
+-		}
+-		if input.Path() != "" {
+-			t.Fatalf("NewInput(%q) holds the path %q after a refusal", arg, input.Path())
+-		}
+-	})
+-}
+diff --git a/internal/slices/count/command/input_test.go b/internal/slices/count/command/input_test.go
+deleted file mode 100644
+index 8bd02d1..0000000
+--- a/internal/slices/count/command/input_test.go
++++ /dev/null
+@@ -1,39 +0,0 @@
+-package command
+-
+-import (
+-	"errors"
+-	"testing"
+-
+-	"github.com/itos-corp/go-template-itos/internal/cli"
+-)
+-
+-// An argument that names a file is taken as given, - for standard input and a
+-// name that starts with a dash among them: a lossless check never changes it.
+-func TestAnArgumentThatNamesAFileIsTakenAsGiven(t *testing.T) {
+-	for _, arg := range []string{"notes.txt", "-", "-draft.txt", " spaced name ", "dir/a b.txt", "../up"} {
+-		input, err := NewInput(arg)
+-		if err != nil || input.Path() != arg {
+-			t.Errorf("NewInput(%q) = %q, %v", arg, input.Path(), err)
+-		}
+-	}
+-}
+-
+-// An argument that names no file is refused as given, as the problem a script
+-// reads: usage, exit 80, its rule and the argument as its subject. Nothing is
+-// repaired, so no refusal holds a value.
+-func TestAnArgumentThatNamesNoFileIsRefusedNamingIt(t *testing.T) {
+-	for _, c := range []struct{ arg, message string }{
+-		{"", "the file argument is empty"},
+-		{"a\x00b", `the file argument "a\x00b" holds a NUL byte`},
+-	} {
+-		input, err := NewInput(c.arg)
+-		var p *cli.Problem
+-		if !errors.As(err, &p) {
+-			t.Fatalf("NewInput(%q) error = %v, want a problem", c.arg, err)
+-		}
+-		if p.Code != cli.CodeUsage || p.Rule != "count.input-invalid" || p.Message != c.message ||
+-			p.Fix == "" || p.Subject("file") != c.arg || input.Path() != "" {
+-			t.Errorf("NewInput(%q) = %+v and %q", c.arg, p, input.Path())
+-		}
+-	}
+-}
+diff --git a/internal/slices/count/stdin/stdin.go b/internal/slices/count/stdin/stdin.go
+deleted file mode 100644
+index 15a653d..0000000
+--- a/internal/slices/count/stdin/stdin.go
++++ /dev/null
+@@ -1,67 +0,0 @@
+-// Package stdin is the Files adapter for standard input: the reader behind
+-// the argument -, and the Files it was given for any other path.
+-//
+-// The domain knows no paths of the command line and no standard input: it is
+-// handed bytes through the Files port, and this adapter is the one place the
+-// - of a command line becomes the reader behind it. It imports nothing of
+-// ours but the port: cmd gives it the disk adapter as its fallback, so no
+-// adapter imports another.
+-package stdin
+-
+-import (
+-	"context"
+-	"io"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-)
+-
+-// Dash is the argument that names standard input.
+-const Dash = "-"
+-
+-// Files reads all of In where the path is Dash, and any other path through
+-// Fallback.
+-type Files struct {
+-	Fallback port.Files
+-	In       io.Reader
+-}
+-
+-var _ port.Files = Files{}
+-
+-// Read reads path, and refuses any path but Dash through In, so a caller
+-// that names a file reads it through the fallback and one that names - reads
+-// a reader. A reader that fails is the environment's, as a file that cannot
+-// be read is.
+-//
+-// Standard input may wait as long as nobody closes it, so the read acts on
+-// ctx: once ctx is done it ends with port.Cancelled, the input not read
+-// whole, and a done ctx reads nothing at all. No read of a terminal or a
+-// pipe can be stopped on every system, so the one under way is left to end
+-// with the process, which a cancelled command is about to end.
+-func (f Files) Read(ctx context.Context, path string) ([]byte, port.ReadFailure) {
+-	if path != Dash {
+-		return f.Fallback.Read(ctx, path)
+-	}
+-	if ctx.Err() != nil {
+-		return nil, &port.Cancelled{Path: path}
+-	}
+-	read := make(chan result, 1)
+-	go func() {
+-		data, err := io.ReadAll(f.In)
+-		read <- result{data, err}
+-	}()
+-	select {
+-	case <-ctx.Done():
+-		return nil, &port.Cancelled{Path: path}
+-	case r := <-read:
+-		if r.err != nil {
+-			return nil, &port.Unreadable{Path: path}
+-		}
+-		return r.data, nil
+-	}
+-}
+-
+-// result is what reading In whole gave.
+-type result struct {
+-	data []byte
+-	err  error
+-}
+diff --git a/internal/slices/count/stdin/stdin_test.go b/internal/slices/count/stdin/stdin_test.go
+deleted file mode 100644
+index 969fee7..0000000
+--- a/internal/slices/count/stdin/stdin_test.go
++++ /dev/null
+@@ -1,138 +0,0 @@
+-package stdin_test
+-
+-import (
+-	"context"
+-	"errors"
+-	"io"
+-	"runtime"
+-	"strings"
+-	"testing"
+-	"time"
+-
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/domain"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port"
+-	"github.com/itos-corp/go-template-itos/internal/engine/counting/port/porttest"
+-	"github.com/itos-corp/go-template-itos/internal/slices/count/stdin"
+-)
+-
+-// Standard input is read whole, as a file is: the counts are the domain's,
+-// whichever the path came from.
+-func TestFilesReadStandardInputForTheDash(t *testing.T) {
+-	files := stdin.Files{Fallback: porttest.Files{}, In: strings.NewReader("one two\nthree")}
+-	got, err := counting.File(t.Context(), files, "-")
+-	if err != nil || got != (counting.Result{Lines: 2, Words: 3}) {
+-		t.Fatalf("File(-, …) = %+v, %v; want 2 lines and 3 words", got, err)
+-	}
+-}
+-
+-// A named path is the fallback's, never the reader's: cmd gives the disk.
+-func TestFilesReadANamedPathThroughTheFallback(t *testing.T) {
+-	files := stdin.Files{
+-		Fallback: porttest.Files{Data: map[string][]byte{"notes": []byte("one two")}},
+-		In:       strings.NewReader("ignored"),
+-	}
+-	got, err := counting.File(t.Context(), files, "notes")
+-	if err != nil || got != (counting.Result{Lines: 1, Words: 2}) {
+-		t.Fatalf("File(notes, …) = %+v, %v; want 1 line and 2 words", got, err)
+-	}
+-}
+-
+-// A path the fallback has no file for is its failure, the reader's never
+-// spoken for: the argument named a file, so it is a missing file.
+-func TestFilesNameAMissingFileThroughTheFallback(t *testing.T) {
+-	files := stdin.Files{Fallback: porttest.Files{}, In: strings.NewReader("data")}
+-	_, err := counting.File(t.Context(), files, "absent")
+-	var missing *port.Missing
+-	if !errors.As(err, &missing) {
+-		t.Fatalf("File(absent, …) = %T %v, want typed Missing", err, err)
+-	}
+-}
+-
+-// A reader that fails is the environment's: unreadable, as a file that
+-// cannot be read is. No permission bit is assumed, so this holds wherever
+-// the reader fails.
+-func TestFilesReportAFailingReaderAsUnreadable(t *testing.T) {
+-	files := stdin.Files{Fallback: porttest.Files{}, In: failingReader{}}
+-	_, err := counting.File(t.Context(), files, "-")
+-	var unreadable *port.Unreadable
+-	if !errors.As(err, &unreadable) || unreadable.Path != "-" {
+-		t.Fatalf("File(-, failing reader) = %T %v, want typed Unreadable for -", err, err)
+-	}
+-}
+-
+-// A read waiting on an input nobody closes ends once its context is done,
+-// as an interrupt makes it: cancelled, the input not read whole, so the
+-// command stops promptly instead of waiting for an end that never comes.
+-func TestFilesEndAWaitingReadWhenTheContextIsDone(t *testing.T) {
+-	input, writer := io.Pipe()
+-	defer func() { _ = writer.Close() }() // ends the read the adapter left under way
+-	ctx, cancel := context.WithCancel(t.Context())
+-	files := stdin.Files{Fallback: porttest.Files{}, In: input}
+-	read := make(chan error, 1)
+-	go func() {
+-		_, err := counting.File(ctx, files, "-")
+-		read <- err
+-	}()
+-	if _, err := writer.Write([]byte("one two")); err != nil { // the read is under way
+-		t.Fatal(err)
+-	}
+-	cancel()
+-	var cancelled *port.Cancelled
+-	if err := <-read; !errors.As(err, &cancelled) || cancelled.Path != "-" {
+-		t.Fatalf("File(-, open input) after cancel = %T %v, want typed Cancelled for -", err, err)
+-	}
+-}
+-
+-// A cancelled read leaves nothing behind once its input ends: the read it
+-// left under way finishes, and its goroutine with it, never blocked on
+-// handing over a result nobody waits for, so a program that lives on after
+-// a cancelled read does not keep one goroutine for each.
+-func TestACancelledReadLeavesNoGoroutineOnceItsInputEnds(t *testing.T) {
+-	before := runtime.NumGoroutine()
+-	input, writer := io.Pipe()
+-	ctx, cancel := context.WithCancel(t.Context())
+-	files := stdin.Files{Fallback: porttest.Files{}, In: input}
+-	read := make(chan error, 1)
+-	go func() {
+-		_, err := counting.File(ctx, files, "-")
+-		read <- err
+-	}()
+-	if _, err := writer.Write([]byte("one")); err != nil { // the read is under way
+-		t.Fatal(err)
+-	}
+-	cancel()
+-	var cancelled *port.Cancelled
+-	if err := <-read; !errors.As(err, &cancelled) {
+-		t.Fatalf("File(-, open input) after cancel = %T %v, want typed Cancelled", err, err)
+-	}
+-	_ = writer.Close()
+-	deadline := time.Now().Add(10 * time.Second)
+-	for runtime.NumGoroutine() > before {
+-		if time.Now().After(deadline) {
+-			t.Fatalf("%d goroutines remain of the cancelled read, want none", runtime.NumGoroutine()-before)
+-		}
+-		runtime.Gosched()
+-	}
+-}
+-
+-// A context already done reads nothing, even of an input that is ready: the
+-// command was interrupted before it asked, and a ready input must not race
+-// the interrupt into counts.
+-func TestFilesReadNothingUnderADoneContext(t *testing.T) {
+-	ctx, cancel := context.WithCancel(t.Context())
+-	cancel()
+-	files := stdin.Files{Fallback: porttest.Files{}, In: strings.NewReader("one two")}
+-	for range 100 {
+-		_, err := counting.File(ctx, files, "-")
+-		var cancelled *port.Cancelled
+-		if !errors.As(err, &cancelled) {
+-			t.Fatalf("File(-, ready input) under a done context = %T %v, want typed Cancelled", err, err)
+-		}
+-	}
+-}
+-
+-// failingReader is a reader that always fails, an environment the tests can
+-// make wherever a file cannot be made unreadable.
+-type failingReader struct{}
+-
+-func (failingReader) Read([]byte) (int, error) { return 0, errors.New("cannot read") }
+diff --git a/itos-cc.yaml b/itos-cc.yaml
+index 5cdf216..dd7c606 100644
+--- a/itos-cc.yaml
++++ b/itos-cc.yaml
+@@ -7,7 +7,7 @@ mutation:
+   exceptions:
+     - file: cmd/go-template-itos/main.go
+       function: github.com/itos-corp/go-template-itos/cmd/go-template-itos#run
+-      hash: 525fa5930f26ac2d
++      hash: 9638d5231dc03688
+       line_in_function: 22
+       column: 15
+       original: '>'
