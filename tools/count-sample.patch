@@ -1,5 +1,5 @@
 diff --git a/.anti-slop/go-arch-lint.yml b/.anti-slop/go-arch-lint.yml
-index cedad0a..72dcade 100644
+index 91bdfe5..9c9bd9f 100644
 --- a/.anti-slop/go-arch-lint.yml
 +++ b/.anti-slop/go-arch-lint.yml
 @@ -6,22 +6,10 @@ allow:
@@ -23,9 +23,9 @@ index cedad0a..72dcade 100644
        - "internal/cli"
 -      - "internal/engine/counting/port/porttest"
        - "internal/version"
-       - "third_party/licenses/github.com/hashicorp/go-immutable-radix"
-       - "third_party/licenses/github.com/hashicorp/go-memdb"
-@@ -35,22 +23,6 @@ components:
+       - "tools/architecture"
+       - "tools/architecture/check"
+@@ -30,22 +18,6 @@ components:
      in:
        - "cmd/go-template-itos"
  deps:
@@ -49,7 +49,7 @@ index cedad0a..72dcade 100644
      anyProjectDeps: true
    "role-cmd":
 diff --git a/AGENTS.md b/AGENTS.md
-index c8ad07b..79cc92e 100644
+index 96dea10..0a63b24 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -3,7 +3,7 @@
@@ -61,7 +61,7 @@ index c8ad07b..79cc92e 100644
  black-box scenarios in `features/` that godog runs against the built binary.
  
  Where to start in each part of the code is in `MAP.md`. Read it first, then the architecture
-@@ -57,10 +57,7 @@ Do the work yourself and start no other agents.
+@@ -54,10 +54,7 @@ Do the work yourself and start no other agents.
  - Code differing by OS takes the OS as a value. Build tags hold only a call unavailable on one
    OS, with no mutation site; never branch on `runtime.GOOS` inside logic.
  - Look for an existing library before building what one likely solves; settle the choice in
@@ -74,7 +74,7 @@ index c8ad07b..79cc92e 100644
  - No credentials in fixtures, logs or committed files. Go vulnerability checks are not
    credential scans; the pinned gitleaks is, `mise exec -- gitleaks dir . --redact`.
 diff --git a/MAP.md b/MAP.md
-index 063d4ea..e308985 100644
+index 178792a..42c7d32 100644
 --- a/MAP.md
 +++ b/MAP.md
 @@ -3,31 +3,18 @@
@@ -92,9 +92,9 @@ index 063d4ea..e308985 100644
 -
  ## Import rules
  
- - Start: `.golangci.yml`, each package's role by its path, and `tools/architecture`, the graph
-   check for arrows depguard cannot hold; fixtures: `tools/testdata/architecture/cases.json`.
- - Test: `tools/bin/architecture-check`.
+ - Start: `.golangci.yml`, each package's role by its path; `go-architecture.yml`, the graph
+   check for arrows depguard cannot hold.
+ - Test: `mise run lint`
  
 -## Count slice
 +## CLI
@@ -111,7 +111,7 @@ index 063d4ea..e308985 100644
  ## Release
  
 diff --git a/README.md b/README.md
-index 32643b5..f6daf11 100644
+index 8649f19..096dce3 100644
 --- a/README.md
 +++ b/README.md
 @@ -2,22 +2,11 @@
@@ -412,7 +412,7 @@ index e2e44cf..bf8d255 100644
      overrides its variable: `GO_TEMPLATE_ITOS_JSON=1` with `--no-json` prints the plain output.
      There is no configuration file yet. (CLIG `#configuration`.)
 diff --git a/docs/architecture/04-solution-strategy.md b/docs/architecture/04-solution-strategy.md
-index d17c16e..63e84cd 100644
+index 33a53d5..69c2767 100644
 --- a/docs/architecture/04-solution-strategy.md
 +++ b/docs/architecture/04-solution-strategy.md
 @@ -9,16 +9,7 @@ never another slice.
@@ -460,7 +460,7 @@ index 2a76fb5..d0cf078 100644
  
  `internal/version` says what the build is. It is not a command.
 diff --git a/docs/architecture/08-crosscutting-concepts.md b/docs/architecture/08-crosscutting-concepts.md
-index a07498e..8ff1103 100644
+index 13d04fc..5da317b 100644
 --- a/docs/architecture/08-crosscutting-concepts.md
 +++ b/docs/architecture/08-crosscutting-concepts.md
 @@ -11,7 +11,7 @@ A port is an interface in its engine's `port` package, and each method takes a
@@ -482,7 +482,7 @@ index a07498e..8ff1103 100644
  3. Bind it in `cmd/go-template-itos/main.go` and hand its classifier to the UI.
  4. Add a port to `adapters` on disk and in process if the command needs a new one.
 diff --git a/docs/go.md b/docs/go.md
-index 13dce79..23bb27a 100644
+index bf06eb6..4612c0b 100644
 --- a/docs/go.md
 +++ b/docs/go.md
 @@ -15,26 +15,11 @@ is a slice that uses engines through their ports and never another slice.
@@ -531,7 +531,7 @@ index 13dce79..23bb27a 100644
  port without reaching into another command's package. A context carries cancellation and
  deadlines only, always as the first parameter and never in a struct or as a value.
  
-@@ -122,32 +107,25 @@ under `internal/`, which no other module can import, so nothing outside reaches
+@@ -121,32 +106,25 @@ under `internal/`, which no other module can import, so nothing outside reaches
  
  | Edge                  | Input                                   | Checked value                                  | Where it is checked                                                                                  |
  | --------------------- | --------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -567,7 +567,7 @@ index 13dce79..23bb27a 100644
  `RAPID_CHECKS=1`: one new random case per property, as fast as an example test, with the
  seed printed on failure. The nightly runs them at a thousand checks (below).
  
-@@ -175,9 +153,7 @@ with each platform's paths, shell and line endings.
+@@ -172,9 +150,7 @@ with each platform's paths, shell and line endings.
    `go-test-json-*` artifacts (`itos-cc tests report --nightly-red`), and a green night closes it.
  
  A failure the nightly finds is fixed by a regression test, or by committing the fuzz input or the
@@ -596,10 +596,10 @@ index 4d8e4be..9218f60 100644
  Dependencies are locked with go.mod/go.sum and verified in CI. Tools keep their checked pins,
  upstream identities, licenses and notices. Go's vulnerability scan examines used dependencies,
 diff --git a/features/README.md b/features/README.md
-index 8b0f5e6..c7a8db6 100644
+index dace542..a542dac 100644
 --- a/features/README.md
 +++ b/features/README.md
-@@ -105,7 +105,7 @@ formatter (`name:file`) beside the pretty output, and a relative file is the mod
+@@ -103,7 +103,7 @@ formatter (`name:file`) beside the pretty output, and a relative file is the mod
  | `@smoke`          | In the smoke set every CI run includes: one live scenario of each feature file.      |
  
  **IDs.** `<AREA>` is one word in capitals for the area of behaviour, and one feature file holds
@@ -1144,7 +1144,7 @@ index d0f1792..0000000
 -}
 diff --git a/internal/engine/counting/domain/count_fuzz_test.go b/internal/engine/counting/domain/count_fuzz_test.go
 deleted file mode 100644
-index ace8800..0000000
+index f6f6fd7..0000000
 --- a/internal/engine/counting/domain/count_fuzz_test.go
 +++ /dev/null
 @@ -1,54 +0,0 @@
@@ -1161,7 +1161,7 @@ index ace8800..0000000
 -// FuzzCount holds Count to what no input may break, whatever bytes a file holds: the figures are
 -// bounded by the input's size, a final LF ends a line without adding one, and a word is told
 -// apart from the next by whitespace alone. Go runs the seeds with every go test; the nightly
--// (tools/bin/nightly-fuzz) is where the fuzzer explores. A failing input it writes under
+-// (go-nightly-explore.yml) is where the fuzzer explores. A failing input it writes under
 -// testdata/fuzz is kept by committing that file, which every later run replays.
 -func FuzzCount(f *testing.F) {
 -	for _, seed := range []string{
