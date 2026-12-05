@@ -154,6 +154,7 @@ features:
           mise run coverage
           # the release dry run: the shared release's GoReleaser step, publishing nothing
           mise -E release install --locked
+          mise -E release run licenses
           mise -E release exec -- goreleaser check
           MISE_ENV=release mise exec -- goreleaser release --snapshot --clean
           # the nightly's explore steps, which run with no Fuzz target and no rapid import
