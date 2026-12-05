@@ -1207,7 +1207,7 @@ items:
     phase: 1
     owner: null
     status: todo
-    depends_on: [T-96]
+    depends_on: []
     kind: task
   - id: T-98
     title: Land content pull requests through the itos ready gate
