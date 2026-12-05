@@ -1209,3 +1209,10 @@ items:
     status: todo
     depends_on: [T-96]
     kind: task
+  - id: T-98
+    title: Land content pull requests through the itos ready gate
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task
