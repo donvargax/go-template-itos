@@ -48,6 +48,9 @@ stacks:
           if [ -d internal/slices/count ]; then set -- "$@" --roles 'slices:count=internal/slices/count/**'; fi;
           if [ -d cmd ]; then set -- "$@" --roles 'cmd=cmd/**'; fi;
           exec go run github.com/donvargaxdev/anti-slop/cmd/anti-slop@v0.1.17 init "$@"
+      # The template's programs under tools/ are not in a render, and they alone use yaml: tidy
+      # drops the requirement so the render's go.mod matches its own code.
+      - [go, mod, tidy]
       - [mise, install, --locked]
     checks:
       - [sh, -c, 'for f in README.md .github/workflows/ci.yml.project .github/workflows/nightly.yml.project; do sed "s/@itos@/itos/" "$f" > "$f.new" && mv "$f.new" "$f" || exit 1; done && mv .github/workflows/ci.yml.project .github/workflows/ci.yml && mv .github/workflows/nightly.yml.project .github/workflows/nightly.yml']
