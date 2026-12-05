@@ -1199,7 +1199,7 @@ items:
     title: Configure rendered projects with anti-slop init and upstream release tools
     phase: 1
     owner: donvargax
-    status: doing
+    status: done
     depends_on: []
     kind: task
   - id: T-97
