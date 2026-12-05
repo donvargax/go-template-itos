@@ -1212,7 +1212,7 @@ items:
   - id: T-98
     title: Land content pull requests through the itos ready gate
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
