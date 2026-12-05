@@ -1195,3 +1195,10 @@ items:
     status: todo
     depends_on: []
     kind: task
+  - id: T-96
+    title: Configure rendered projects with anti-slop init and upstream release tools
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task

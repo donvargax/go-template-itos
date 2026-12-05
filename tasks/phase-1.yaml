@@ -1820,3 +1820,16 @@
     it. Start new checks report-only and inspect their findings before making them block.
   done_when:
     - run: grep -Fq '## Adding checks' AGENTS.md && grep -Fq 'AGENTS.md#adding-checks' docs/engineering.md
+- id: T-96
+  type: build
+  title: Configure rendered projects with anti-slop init and upstream release tools
+  why: >
+    For #26, run anti-slop v0.1.17 init during setup using the declared roles present in each Go
+    combination. Preserve the tracked configuration when init merges it. Replace generic programs
+    shipped to projects with versioned upstream tools, git-cliff and svu for release notes and
+    versioning, and go-licenses for notices. Keep the release contract including breaking removals,
+    no-release ranges, linked dependency changes and attestations. Verify both fresh renders, hooks,
+    locked installation, CI, nightly and CLI release acceptance. Per-package floors and merged
+    scenario coverage await upstream and are outside this task.
+  done_when:
+    - run: grep -Fq 'anti-slop' itos-template.yaml && grep -Fq 'svu' itos-template.yaml .github/workflows/release.yml && grep -Fq 'git-cliff' itos-template.yaml .github/workflows/release.yml
