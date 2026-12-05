@@ -1223,3 +1223,10 @@ items:
     status: todo
     depends_on: []
     kind: task
+  - id: T-100
+    title: Record the settled task runner, config formats and tool responsibilities
+    phase: 1
+    owner: null
+    status: todo
+    depends_on: []
+    kind: task

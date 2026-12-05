@@ -1860,3 +1860,13 @@
     release.
   done_when:
     - run: for workflow in .github/workflows/ci.yml .github/workflows/ci.yml.project; do if test -f "$workflow" && grep -q '^  release:' "$workflow"; then grep -Fq "github.repository_owner == 'itos-corp'" "$workflow" || exit 1; fi; done
+- id: T-100
+  type: docs
+  title: Record the settled task runner, config formats and tool responsibilities
+  why: >
+    Record the three December 5 decisions in AGENTS.md in the owner’s words. Give the shared mise
+    task names and JavaScript aliases, the format order and package.json exception, and the separate
+    roles of anti-slop and itos-cc. Keep the policy commit documentation-only. Track eligible
+    existing configuration files in a separate follow-up task.
+  done_when:
+    - run: grep -Fq 'ok agreed on mise being the task runner, record it' AGENTS.md && grep -Fq 'yaml > jsonc > json' AGENTS.md && grep -Fq 'also agreed on keeping anti-slop and itos-cc separate' AGENTS.md
