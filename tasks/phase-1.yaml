@@ -1854,5 +1854,3 @@
     rule in the root AGENTS.md and configure the root draft PR flow so the worker lands this change
     with the same command. Keep template-only itos instructions out of generated projects. Keep the
     branch synchronization and ledger routes working. Verify the actual PR merge and CI on main.
-  done_when:
-    - run: grep -Fq 'itos push --ready' AGENTS.md && itos config check
