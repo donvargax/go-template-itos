@@ -1191,8 +1191,8 @@ items:
   - id: T-95
     title: Search upstream before adding a check
     phase: 1
-    owner: null
-    status: todo
+    owner: donvargax
+    status: doing
     depends_on: []
     kind: task
   - id: T-96
