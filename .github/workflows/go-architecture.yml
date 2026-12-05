@@ -1,0 +1,38 @@
+name: Go architecture
+
+# The shared graph check: any repository calls it from its own ci.yml, pinned to a commit SHA, with
+# that same SHA as template_sha. It builds the template's tools/architecture/check at that commit
+# and runs it over the caller's module: the import arrows depguard's prefixes cannot say (an
+# engine's domain imports no adapter, an adapter no other engine's adapter, test support is never
+# linked into a binary, only cmd imports a slice from outside the slices, and a //nolint of
+# depguard is refused), read against the roles in the caller's .golangci.yml. The check's own
+# fixtures, which prove those rules refuse what they should, run in the template's CI, where the
+# program lives; a project carries neither. github.* is the caller's. The caller's job grants
+# `contents: read`.
+on:
+  workflow_call:
+    inputs:
+      template_sha:
+        description: The commit of the template this workflow is called at, whose checker is built.
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  graph:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: donvargax/go-template-itos
+          ref: ${{ inputs.template_sha }}
+          path: .template-architecture
+          persist-credentials: false
+      - uses: ./.github/actions/go-toolchain
+      - name: Build the checker
+        run: cd .template-architecture && go build -o "$RUNNER_TEMP/architecture-check" ./tools/architecture/check
+      - name: Check the graph
+        run: '"$RUNNER_TEMP/architecture-check" --siblings --outside --linked --toplevel'

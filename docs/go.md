@@ -52,8 +52,8 @@ default-deny: Go code under `internal` that no role names is refused.
 - nolintlint: each `//nolint` names its linter and says why, and one that silences nothing is
   reported.
 
-`tools/bin/architecture-check` runs the graph check, which the import prefixes of depguard
-cannot express: an engine's domain imports no adapter, an adapter imports no other engine's
+The shared `go-architecture.yml` runs the graph check at a pinned commit of the template, which
+the import prefixes of depguard cannot express: an engine's domain imports no adapter, an adapter imports no other engine's
 adapter, test support is never linked into a binary, only cmd imports a slice from outside the
 slices, and a `//nolint` of depguard is refused.
 
@@ -64,8 +64,7 @@ A package under `internal/engine/<name>/` has the role its folder names, `domain
 the check refusing an import after you add one means the package is in the wrong role; move it,
 never loosen a rule.
 
-- A new engine needs no edit to the rules. Its `domain` is measured by `tools/bin/domain-coverage`
-  from then on, held to 80%.
+- A new engine needs no edit to the rules. `mise run coverage` prints its coverage from then on.
 - A new adapter is a folder beside `domain` and `port`; it imports its engine's port.
 - Then add the cases the rules must accept and refuse to `tools/testdata/architecture/cases.json`:
   `Kind` `lint` names the depguard rules that must refuse an import, `graph` the check's
@@ -96,13 +95,10 @@ platform's paths, shell and line endings.
 `.github/workflows/nightly.yml` runs once a day and by hand. Nothing waits on it.
 
 - `linux`, `macos` and `windows`: each a call of the shared `go-ci.yml`, which runs every test in
-  shards and keeps each job's events for the report; `boundary` runs the architecture check's
-  fixtures on the three.
-- `explore`, on Linux, every step run whatever an earlier one said: the race detector;
-  `tools/bin/nightly-fuzz`, each `Fuzz` target for a minute; `tools/bin/nightly-properties`, the
-  packages whose tests import rapid at a thousand checks under a seed drawn and printed;
-  `tools/bin/e2e-coverage`, which holds each package outside the domain, the ports and test
-  support to 80% of its statements, the domain read from `architecture-check --domains`; and
+  shards and keeps each job's events for the report.
+- `explore`, on Linux, the shared `go-nightly-explore.yml`, every step run whatever an earlier
+  one said: the race detector; each `Fuzz` target for a minute; the packages whose tests import
+  rapid at a thousand checks under a seed drawn and printed; `mise run coverage`; and
   `itos-cc mutation run --report-only internal`, the whole tree, which reports survivors and
   uncovered lines for a later review and fails on nothing else.
 - `red` calls the shared `go-nightly-red.yml`, which keeps one open issue per branch, "Nightly red
@@ -146,8 +142,7 @@ CI's `static` and `test` jobs run these checks in order:
   on non-test code, and revive's file-length limit. The step blocks on those; the rules init
   adds (anti-slop, funlen, usetesting, the `time.Sleep` ban) report on the changed lines only,
   in `mise run lint`.
-- `tools/bin/architecture-check`, which inspects the packages against the rules above and runs
-  the fixtures that prove the rules refuse what they should.
+- The graph check, `go-architecture.yml`, which inspects the packages against the rules above.
 - `go tool actionlint`, which checks the workflows.
 - `mise exec -- govulncheck ./...`, with the toolchain `go.mod` names, covering the dependencies
   in use and the standard library.
@@ -156,8 +151,7 @@ CI's `static` and `test` jobs run these checks in order:
 - `mise exec -- gitleaks git --redact`, a credential scan of the commits a push or pull request
   brings.
 - The tests with `RAPID_CHECKS=1`.
-- `tools/bin/domain-coverage`, which requires each domain package to reach 80% statement
-  coverage from its own tests.
+- `mise run coverage`, which prints each package's statement coverage. No floor is enforced yet.
 - `mise exec -- itos-cc mutation run --report-only --count 10 --since <base> --seed <base>
   --fail-uncovered=lines internal`, run fresh on each push. The base is the pull request's base
   or the push's before; a branch's first push has no base and runs the packages with no

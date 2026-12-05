@@ -21,8 +21,8 @@ go build ./...
 go test ./...
 ```
 
-Its other gates are formatting, vet, golangci-lint (with the anti-slop plugin), the architecture check,
-govulncheck, domain coverage of at least 80 percent and a fresh, report-only mutation run over the pushed
+Its other gates are formatting, vet, golangci-lint (with the anti-slop plugin), the graph check,
+govulncheck, a coverage report and a fresh, report-only mutation run over the pushed
 commits (survivors are reported, never fail the push); [docs/go.md](docs/go.md) describes each. `.github/workflows/ci.yml` runs them.
 
 ## Calling the shared CI

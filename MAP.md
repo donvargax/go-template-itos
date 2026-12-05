@@ -14,9 +14,9 @@ test command. Add an entry for each slice or domain; say where to look, not what
 
 ## Import rules
 
-- Start: `.golangci.yml`, each package's role by its path, and `tools/architecture`, the graph
-  check for arrows depguard cannot hold; fixtures: `tools/testdata/architecture/cases.json`.
-- Test: `tools/bin/architecture-check`.
+- Start: `.golangci.yml`, each package's role by its path, and `.github/workflows/go-architecture.yml`,
+  the graph check for arrows depguard cannot hold.
+- Test: `GOWORK=off mise exec -- golangci-lint custom && mise exec -- .anti-slop/custom-gcl run ./...`
 
 ## Pinned tools
 
@@ -27,7 +27,7 @@ test command. Add an entry for each slice or domain; say where to look, not what
 ## Nightly
 
 - Start: `.github/workflows/nightly.yml`, which calls `go-ci.yml` for each platform, runs
-  `tools/bin/nightly-fuzz`, `tools/bin/nightly-properties` and `tools/bin/e2e-coverage`, and ends
+  `go-nightly-explore.yml` for the fuzz targets, the properties and the mutation run, and ends
   with a call of `go-nightly-red.yml`, the Nightly red issue from the jobs API and the
   `go-test-json-*` artifacts. Fuzz targets are `Fuzz*` tests.
 - Test: `go tool actionlint`; the rest runs in the nightly.

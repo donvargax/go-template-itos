@@ -11,7 +11,7 @@ import (
 // FuzzCount holds Count to what no input may break, whatever bytes a file holds: the figures are
 // bounded by the input's size, a final LF ends a line without adding one, and a word is told
 // apart from the next by whitespace alone. Go runs the seeds with every go test; the nightly
-// (tools/bin/nightly-fuzz) is where the fuzzer explores. A failing input it writes under
+// (go-nightly-explore.yml) is where the fuzzer explores. A failing input it writes under
 // testdata/fuzz is kept by committing that file, which every later run replays.
 func FuzzCount(f *testing.F) {
 	for _, seed := range []string{

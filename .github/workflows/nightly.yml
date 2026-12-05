@@ -74,74 +74,10 @@ jobs:
       - name: Import boundary self-test
         run: tools/bin/architecture-check
 
-  # What explores, on Linux, each step after whatever the others said: a failing step does not
-  # hide the next, and the report job names every red one.
+  # What explores, on Linux, each step after whatever the others said: the shared
+  # go-nightly-explore.yml, which the report job below reads the results of.
   explore:
-    runs-on: ubuntu-latest
-    env:
-      MISE_ENV: project
-    timeout-minutes: 360
-    defaults:
-      run:
-        shell: bash # with pipefail: a failing go test is a failing step, not the report's status
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/go-toolchain
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          version: 2026.10.22
-          install_args: --locked
-      # The folder the nightly red job reads: go test's events, and the fuzz inputs that failed.
-      - name: Make the results folder
-        run: |
-          mkdir -p "$RUNNER_TEMP/explore"
-          # itos-cc's runs build with Go offline, so the modules are fetched first.
-          go mod download
-      - name: Race detector
-        if: ${{ !cancelled() }}
-        run: go test -race -json -count=1 ./internal/... | tee "$RUNNER_TEMP/explore/race.json" | mise exec -- itos-cc tests report
-      # Each target for a minute (tools/bin/nightly-fuzz). A failing input is printed with its
-      # bytes and how to commit it, and named in the issue.
-      - name: Fuzz targets
-        if: ${{ !cancelled() }}
-        env:
-          NIGHTLY_FINDINGS: ${{ runner.temp }}/explore/findings.txt
-        run: tools/bin/nightly-fuzz 60s
-      # The seed is drawn and printed (tools/bin/nightly-properties); to reproduce a failure, run
-      # that package's tests with RAPID_SEED set to it.
-      - name: Property tests
-        if: ${{ !cancelled() }}
-        run: |
-          status=0
-          tools/bin/nightly-properties -json > "$RUNNER_TEMP/explore/properties.json" || status=$?
-          # No package imports rapid: no events, nothing to report.
-          if [ -s "$RUNNER_TEMP/explore/properties.json" ]; then
-            mise exec -- itos-cc tests report "$RUNNER_TEMP/explore/properties.json"
-          fi
-          exit "$status"
-      # Each package outside the domain keeps 80% of its statements covered by the unit tests
-      # (and, where there are scenarios, the scenarios) together. A package under it is given a
-      # test, never a lower floor. Before the mutation run, so that run's own failure cannot keep it
-      # from running.
-      - name: Coverage floor
-        if: ${{ !cancelled() }}
-        run: tools/bin/e2e-coverage
-      # The whole of cmd and internal, with no cache and no count: every site is judged. The
-      # run is --report-only: a survivor or an uncovered line is reported for a later review and
-      # does not fail the step; a baseline, preparation, trial or coverage failure still does.
-      - name: Mutation
-        if: ${{ !cancelled() }}
-        run: mise exec -- itos-cc mutation run --report-only internal
-      - name: Keep the results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: go-test-json-explore
-          path: ${{ runner.temp }}/explore
-          if-no-files-found: ignore
-          retention-days: 3
+    uses: ./.github/workflows/go-nightly-explore.yml
 
   # The Nightly red issue, from one job once the others are done, so two red jobs never race to
   # open two issues (go-nightly-red.yml, the shared workflow). It reads the go test -json files

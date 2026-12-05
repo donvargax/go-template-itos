@@ -27,7 +27,7 @@ An arrow is an import the rules allow. Every arrow not drawn is refused.
 - **Our fakes stand in for ports in tests**, never mocks, and a contract suite holds the fake
   and every adapter to the same behavior (section 8).
 - **Default-deny rules hold each arrow.** `.golangci.yml` gives each package a role by its
-  path and refuses Go code under `internal` that has none. `tools/bin/architecture-check`
+  path and refuses Go code under `internal` that has none. the shared `go-architecture.yml`
   holds what import prefixes cannot say: an engine's domain imports no adapter, no adapter
   imports another engine's adapter, and test support is never linked into a binary. Fixtures in
   `tools/testdata/architecture/cases.json` prove each rule refuses what it should.

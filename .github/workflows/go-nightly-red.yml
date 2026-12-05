@@ -22,7 +22,7 @@ name: Go nightly red
 # jobs may keep too, as go test -json or Cucumber JSON files. A file of an artifact named
 # go-test-json-<name> that is alone in it is named <name>, a file of several <name> (<file>).
 # itos-cc is the release .github/go-ci/itos-cc.sha256 names, installed as go-ci.yml installs it. A
-# findings.txt in any of them lists the fuzz inputs that failed, as tools/bin/nightly-fuzz writes it.
+# findings.txt in any of them lists the fuzz inputs that failed, as go-nightly-explore.yml writes it.
 #
 # github.* is the caller's here. What cannot be read for the tests is said in the body, never a
 # failure of the job: the issue still names the run. The jobs list, which tells red from green,

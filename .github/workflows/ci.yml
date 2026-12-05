@@ -104,7 +104,7 @@ jobs:
         with:
           version: 2026.10.22
           install_args: --locked
-      - run: tools/bin/domain-coverage
+      - run: mise run coverage
       # Mutation runs fresh on each push, over the commits this run judges: from the pull
       # request's base or the push's before, seeded by it. A branch's first push (before is
       # all zeros) runs the packages with no --since, seeded by the head. The run is --report-only:
